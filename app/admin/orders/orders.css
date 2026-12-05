@@ -23,3 +23,7 @@
 .order-handover .admin-check { margin: 0; }
 .order-new { animation: order-arrived 2s ease-out 3; border-radius: 16px; }
 @keyframes order-arrived { 0% { box-shadow: 0 0 0 0 #31ff48aa; } 100% { box-shadow: 0 0 0 14px #31ff4800; } }
+.order-texts { font-size: .85rem; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.order-text { padding: 2px 8px; border-radius: 999px; background: #ffffff10; }
+.order-text.is-sent { color: #9dffaa; }
+.order-text.is-failed, .order-text.is-opted_out { color: #ffd772; }

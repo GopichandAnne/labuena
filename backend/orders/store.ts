@@ -61,6 +61,7 @@ export async function createOrder(db: Database, order: NewOrder): Promise<OrderR
         customerPhone: customer.phone,
         customerEmail: customer.email,
         notes: customer.notes,
+        smsOptIn: customer.smsOptIn,
         subtotalCents: cart.subtotalCents,
         taxCents: cart.taxCents,
         totalCents: cart.totalCents,

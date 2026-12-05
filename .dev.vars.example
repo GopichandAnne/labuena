@@ -9,3 +9,9 @@ AUTHNET_API_LOGIN_ID=
 AUTHNET_TRANSACTION_KEY=
 # Signature Key, for verifying webhooks (same page). Optional.
 AUTHNET_SIGNATURE_KEY=
+
+# Twilio, for order text messages (console.twilio.com → Account Info). Leave
+# blank to turn texts off. Also set TWILIO_MESSAGING_SERVICE_SID or TWILIO_FROM
+# (in wrangler.jsonc, or here for local testing).
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=

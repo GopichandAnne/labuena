@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 /**
  * One row per product the shop sells. The SKU from the inventory spreadsheet is
@@ -79,6 +79,8 @@ export const orders = sqliteTable(
     customerPhone: text("customer_phone").notNull(),
     customerEmail: text("customer_email"),
     notes: text("notes"),
+    /** The customer agreed to texts about this order. */
+    smsOptIn: integer("sms_opt_in", { mode: "boolean" }).notNull().default(false),
     subtotalCents: integer("subtotal_cents").notNull(),
     taxCents: integer("tax_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
@@ -110,6 +112,34 @@ export const orderItems = sqliteTable(
   },
   (table) => [index("order_items_order_idx").on(table.orderId), index("order_items_sku_idx").on(table.sku)],
 );
+
+export const NOTIFICATION_KINDS = ["placed", "ready", "cancelled"] as const;
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+
+/**
+ * Text messages about orders. One row per order and kind, so a message is
+ * never sent twice; failed sends are retried by the scheduled job.
+ */
+export const notifications = sqliteTable(
+  "notifications",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id").notNull().references(() => orders.id),
+    kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
+    toPhone: text("to_phone").notNull(),
+    body: text("body").notNull(),
+    /** pending: not sent yet; failed: will be retried; opted_out: the customer replied STOP. */
+    status: text("status", { enum: ["pending", "sent", "failed", "opted_out"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    providerId: text("provider_id"),
+    error: text("error"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    sentAt: text("sent_at"),
+  },
+  (table) => [uniqueIndex("notifications_order_kind_unique").on(table.orderId, table.kind), index("notifications_status_idx").on(table.status)],
+);
+
+export type NotificationRow = typeof notifications.$inferSelect;
 
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;

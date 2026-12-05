@@ -4,6 +4,8 @@ export type Customer = {
   phone: string;
   email: string | null;
   notes: string | null;
+  /** Agreed to texts about this order. */
+  smsOptIn: boolean;
 };
 
 export type CustomerErrors = Partial<Record<keyof Customer | "ageConfirmed", string>>;
@@ -41,5 +43,5 @@ export function readCustomer(value: unknown): { customer: Customer | null; error
 
   return Object.keys(errors).length
     ? { customer: null, errors }
-    : { customer: { name, phone: phone!, email, notes }, errors };
+    : { customer: { name, phone: phone!, email, notes, smsOptIn: input.smsOptIn === true }, errors };
 }

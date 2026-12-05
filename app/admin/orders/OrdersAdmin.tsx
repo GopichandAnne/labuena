@@ -1,9 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
+import type { NotificationRow, OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
 
-type Order = OrderRow & { items: OrderItemRow[] };
+type Order = OrderRow & { items: OrderItemRow[]; texts: NotificationRow[] };
+
+const TEXT_LABELS: Record<NotificationRow["kind"], string> = { placed: "Received", ready: "Ready", cancelled: "Cancelled" };
+const TEXT_STATUS: Record<NotificationRow["status"], string> = { pending: "sending…", sent: "sent ✓", failed: "failed, retrying", opted_out: "not sent: replied STOP" };
+
+function TextStatus({ order }: { order: Order }) {
+  if (!order.smsOptIn) return <p className="admin-muted order-texts">No texts (customer didn’t opt in)</p>;
+  if (order.texts.length === 0) return <p className="admin-muted order-texts">Texts on · none sent yet</p>;
+  return (
+    <p className="order-texts">
+      Texts:{" "}
+      {order.texts.map((text) => (
+        <span key={text.id} className={`order-text is-${text.status}`} title={text.error ?? text.body}>
+          {TEXT_LABELS[text.kind]}: {text.status === "failed" && text.attempts >= 3 ? "failed" : TEXT_STATUS[text.status]}
+        </span>
+      ))}
+    </p>
+  );
+}
 type Action = "ready" | "picked_up" | "cancel" | "refunded";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -73,6 +91,7 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
       {order.notes && <p className="order-card__notes">“{order.notes}”</p>}
       <p className="order-card__total">Total {format(order.totalCents)} <small>incl. {format(order.taxCents)} tax</small></p>
       {order.transactionId && <p className="admin-muted">Authorize.net transaction {order.transactionId}</p>}
+      <TextStatus order={order} />
 
       {handingOver ? (
         <div className="order-handover">

@@ -6,6 +6,7 @@ import { servePhoto } from "../media/photos.ts";
 import { getDb } from "../db/index.ts";
 import { checkoutConfig } from "../orders/config.ts";
 import { runOrderMaintenance } from "../payments/service.ts";
+import { retryNotifications } from "../notifications/service.ts";
 
 /** Bindings added by the Cloudflare Vite plugin at build time, on top of wrangler.jsonc's. */
 type WorkerEnv = Env & { ASSETS: Fetcher; IMAGES: ImagesBinding };
@@ -44,12 +45,18 @@ const worker = {
     return handler.fetch(request, env, ctx);
   },
 
-  /** Cron trigger (wrangler.jsonc): confirm late card payments and release unpaid holds. */
+  /** Cron trigger (wrangler.jsonc): confirm late card payments, release unpaid holds, retry texts. */
   async scheduled(_controller: unknown, _env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       runOrderMaintenance(getDb(), checkoutConfig()).then(
         ({ paid, expired }) => console.log(`Order upkeep: ${paid} payment(s) recorded, ${expired} unpaid order(s) released.`),
         (error) => console.error("Order upkeep failed", error),
+      ),
+    );
+    ctx.waitUntil(
+      retryNotifications(getDb()).then(
+        (sent) => sent && console.log(`Retried texts: ${sent} sent.`),
+        (error) => console.error("Text retry failed", error),
       ),
     );
   },

@@ -2,6 +2,7 @@ import { requireAdmin } from "../../../../../backend/auth/admin.ts";
 import { getDb } from "../../../../../backend/db/index.ts";
 import { errorResponse, readJson } from "../../../../../backend/http.ts";
 import { TransitionError, applyStaffAction, type StaffAction } from "../../../../../backend/orders/store.ts";
+import { notifyOrderInBackground } from "../../../../../backend/notifications/service.ts";
 
 const ACTIONS: StaffAction[] = ["ready", "picked_up", "cancel", "refunded"];
 
@@ -21,6 +22,8 @@ export async function POST(request: Request, { params }: Context) {
       idChecked: body.idChecked === true,
       reason: typeof body.reason === "string" ? body.reason : undefined,
     });
+    if (body.action === "ready") await notifyOrderInBackground(getDb(), id, "ready");
+    if (body.action === "cancel") await notifyOrderInBackground(getDb(), id, "cancelled");
     return Response.json({ order });
   } catch (error) {
     if (error instanceof TransitionError) return Response.json({ error: error.message }, { status: 409 });

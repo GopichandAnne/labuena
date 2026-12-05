@@ -321,3 +321,37 @@ test("card checkout is offered once Authorize.net is configured, and unsigned we
   const unsigned = await fetchWorker("/api/payments/authorize-net", { method: "POST", headers: { "x-anet-signature": `sha512=${"0".repeat(128)}` }, body: "{}" });
   assert.equal(unsigned.status, 401);
 });
+
+test("texts go out when an opted-in order is placed and marked ready, after the response", async () => {
+  const env = await setUp();
+  setTestEnv({ ...env, TWILIO_ACCOUNT_SID: "AC1", TWILIO_AUTH_TOKEN: "t", TWILIO_FROM: "+15125550000", SITE_URL: "https://shop.test" });
+  const { flushWaitUntil } = await import("./support/cloudflare-workers.mjs");
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith("https://api.twilio.com/")) return realFetch(url, init);
+    sent.push(Object.fromEntries(new URLSearchParams(init.body)));
+    return Response.json({ sid: `SM${sent.length}` }, { status: 201 });
+  };
+  try {
+    const quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 1 }] }))).json();
+    assert.equal(quote.smsAvailable, true);
+    const placed = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 1 }], paymentMethod: "pickup", customer: { ...pickupDetails, smsOptIn: true } }));
+    assert.equal(placed.status, 201);
+    await flushWaitUntil();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].To, "+15125550134");
+    assert.equal(sent[0].From, "+15125550000");
+    assert.match(sent[0].Body, /^# Smoke Shop: we got order HS-\w{6}\. .*https:\/\/shop\.test\/orders\//);
+
+    const cookie = await signIn();
+    const [order] = (await (await fetchWorker("/api/admin/orders", { headers: { cookie } })).json()).orders;
+    assert.deepEqual(order.texts.map(({ kind, status }) => [kind, status]), [["placed", "sent"]]);
+    await fetchWorker(`/api/admin/orders/${order.id}`, { method: "POST", headers: { cookie, origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify({ action: "ready" }) });
+    await flushWaitUntil();
+    assert.equal(sent.length, 2);
+    assert.match(sent[1].Body, /is ready for pickup/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

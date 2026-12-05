@@ -147,6 +147,44 @@ Authorize.net gateway.
    signature is checked, and the transaction is re-read from the API before an
    order is marked paid.
 
+### Text messages
+
+Customers can tick **"Text me about this order"** at checkout. It starts
+unticked: carriers require customers to opt in themselves. Those who do get a
+text when:
+
+- the order is received (for card orders, once payment is confirmed)
+- it's ready for pickup (with the amount to pay, if paying at pickup)
+- the shop cancels it, if they were told about the order in the first place
+
+Texts are order updates only and **never name products**, because carriers
+filter tobacco and vape content in SMS. Each kind is sent at most once per
+order. Failed texts are retried by the 10-minute job for up to a day, and a
+texting problem never blocks an order. Staff see each text's status on the
+order card. Customers who reply STOP are opted out by Twilio automatically.
+
+To turn texts on:
+
+1. **Create a Twilio account** and buy a phone number (or use a toll-free
+   number).
+2. **Register for business texting.** US carriers block unregistered business
+   texts. For a local number, register your Brand and a Campaign under
+   *Messaging → Regulatory Compliance → A2P 10DLC* (choose the "Customer care"
+   or "Account notification" use case). For a toll-free number, complete *Toll-Free
+   Verification*. Approval can take days to a few weeks. Describe the opt-in as
+   "unticked checkbox at online checkout" and use the message examples above.
+3. **Add the keys:**
+
+   ```sh
+   npx wrangler secret put TWILIO_ACCOUNT_SID
+   npx wrangler secret put TWILIO_AUTH_TOKEN
+   ```
+
+   In `wrangler.jsonc`, set `TWILIO_MESSAGING_SERVICE_SID` (the Messaging
+   Service your registration created, `MG…`) or `TWILIO_FROM` (the number, like
+   `+15125550000`), and set `SITE_URL` to the site's address so texts link to
+   the order. Then `npm run db:migrate:remote` and `npm run deploy`.
+
 ## Run locally
 
 Use Node.js 22.13 or later. Check out the project in a folder without `#` in its
@@ -180,6 +218,9 @@ npx wrangler login
 npx wrangler d1 create labuena          # copy the printed database_id into wrangler.jsonc
 npx wrangler r2 bucket create labuena-media
 npx wrangler secret put ADMIN_PASSWORD  # at least 12 characters
+# Order texts (optional; see "Text messages")
+npx wrangler secret put TWILIO_ACCOUNT_SID
+npx wrangler secret put TWILIO_AUTH_TOKEN
 # Card payments (optional; see "Setting up Authorize.net")
 npx wrangler secret put AUTHNET_API_LOGIN_ID
 npx wrangler secret put AUTHNET_TRANSACTION_KEY
@@ -209,6 +250,7 @@ need more. Spreadsheets are read in the browser to keep server work small.
 | `backend/media/` | Photo upload, validation and serving from R2 at `/media/…`. |
 | `backend/orders/` | Cart pricing and tax, customer details, order storage, stock reservation and staff actions. |
 | `backend/payments/` | Authorize.net client (hosted payment page, transaction checks, webhook signatures) and the payment service. |
+| `backend/notifications/` | Order text messages: wording, Twilio client, sending once, retries. |
 | `backend/auth/` | Admin password check and signed session cookie. |
 | `backend/worker/` | Cloudflare Worker entry point. |
 | `tests/` | Node test runner suites; `tests/support/` has the in-memory D1 and R2 used by them. |

@@ -6,6 +6,7 @@ import { checkoutConfig, paymentMethods } from "../../../backend/orders/config.t
 import { readCustomer } from "../../../backend/orders/customer.ts";
 import { allowOrderAttempt } from "../../../backend/orders/public.ts";
 import { OutOfStockError, applyStaffAction, createOrder, getOrderByToken, loadOrderableProducts } from "../../../backend/orders/store.ts";
+import { notifyOrderInBackground } from "../../../backend/notifications/service.ts";
 import { startCardPayment } from "../../../backend/payments/service.ts";
 
 /**
@@ -44,7 +45,10 @@ export async function POST(request: Request) {
     const expiresAt = paymentMethod === "card" ? new Date(Date.now() + config.holdMinutes * 60_000) : null;
     const created = await createOrder(db, { cart, customer, paymentMethod, expiresAt });
     const orderUrl = `/orders/${created.token}`;
-    if (paymentMethod === "pickup") return Response.json({ orderUrl }, { status: 201 });
+    if (paymentMethod === "pickup") {
+      await notifyOrderInBackground(db, created.id, "placed");
+      return Response.json({ orderUrl }, { status: 201 });
+    }
 
     const order = (await getOrderByToken(db, created.token))!;
     try {

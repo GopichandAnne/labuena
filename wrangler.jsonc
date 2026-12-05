@@ -18,9 +18,17 @@
     // "sandbox" for testing, "production" for real charges. Card payments
     // turn on once the AUTHNET_API_LOGIN_ID and AUTHNET_TRANSACTION_KEY
     // secrets are set (see README).
-    "AUTHNET_ENVIRONMENT": "sandbox"
+    "AUTHNET_ENVIRONMENT": "sandbox",
+    // The site's public address, used for order links in text messages,
+    // e.g. "https://labuena.example.workers.dev". Leave empty to send texts without a link.
+    "SITE_URL": "",
+    // Texts go out once the TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN secrets
+    // are set and one of these is filled in: the Messaging Service SID
+    // (MG..., from your 10DLC or toll-free registration) or the sending number.
+    "TWILIO_MESSAGING_SERVICE_SID": "",
+    "TWILIO_FROM": ""
   },
-  // Every 10 minutes: confirm late card payments and release unpaid holds.
+  // Every 10 minutes: confirm late card payments, release unpaid holds and retry failed texts.
   "triggers": { "crons": ["*/10 * * * *"] },
   "d1_databases": [
     {

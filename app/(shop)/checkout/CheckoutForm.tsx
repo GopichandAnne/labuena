@@ -9,7 +9,7 @@ import { goToHostedPayment } from "../hosted-payment";
 import { SHOP_ADDRESS } from "../ShopChrome";
 
 type PaymentMethod = "card" | "pickup";
-type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[] };
+type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const format = (cents: number) => money.format(cents / 100);
@@ -86,6 +86,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
             email: form.get("email"),
             notes: form.get("notes"),
             ageConfirmed: form.get("ageConfirmed") === "on",
+            smsOptIn: form.get("smsOptIn") === "on",
           },
         }),
       });
@@ -208,6 +209,16 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
             </label>
           )}
         </fieldset>
+
+        {quote.smsAvailable && (
+          <label className="checkout-sms">
+            <input type="checkbox" name="smsOptIn" />
+            <span>
+              Text me about this order: when it’s received and when it’s ready for pickup.
+              <small>Order updates only, no marketing. Msg &amp; data rates may apply. Reply STOP to opt out.</small>
+            </span>
+          </label>
+        )}
 
         <label className="checkout-age">
           <input type="checkbox" name="ageConfirmed" required aria-invalid={!!fieldErrors.ageConfirmed} />

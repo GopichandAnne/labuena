@@ -1,6 +1,7 @@
 import type { Database } from "../db/index.ts";
 import type { CheckoutConfig } from "../orders/config.ts";
 import { expireUnpaidOrders, getOrderByNumber, listPendingCardOrders, recordPayment, type OrderWithItems } from "../orders/store.ts";
+import { notifyOrderInBackground } from "../notifications/service.ts";
 import { AuthorizeNet, verifyWebhookSignature, type TransactionSummary } from "./authorize-net.ts";
 
 export type HostedPayment = { formUrl: string; token: string };
@@ -48,7 +49,10 @@ async function applyTransaction(db: Database, transaction: TransactionSummary): 
     console.error(`Payment ${transaction.transId} for ${order.number} is ${transaction.amountCents} cents; the order total is ${order.totalCents}.`);
     return "amount mismatch";
   }
-  return (await recordPayment(db, order.id, transaction.transId)) ? `recorded payment for ${order.number}` : "already recorded";
+  if (!(await recordPayment(db, order.id, transaction.transId))) return "already recorded";
+  // Text the customer now that the order is really placed (not for late payments on released orders).
+  if (order.status === "pending_payment") await notifyOrderInBackground(db, order.id, "placed");
+  return `recorded payment for ${order.number}`;
 }
 
 /**

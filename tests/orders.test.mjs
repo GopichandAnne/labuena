@@ -19,7 +19,7 @@ import {
 } from "../backend/orders/store.ts";
 import { TestD1 } from "./support/d1.mjs";
 
-const customer = { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null };
+const customer = { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, smsOptIn: false };
 
 async function shop() {
   const d1 = await TestD1.create();
@@ -66,7 +66,7 @@ test("customer details are checked and the phone number tidied", () => {
   assert.equal(normalizeUsPhone("+1 512.568.7868"), "(512) 568-7868");
   assert.equal(normalizeUsPhone("568-7868"), null);
   const ok = readCustomer({ name: "  Sam  Rivera ", phone: "5125550134", email: "", ageConfirmed: true });
-  assert.deepEqual(ok.customer, { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null });
+  assert.deepEqual(ok.customer, { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, smsOptIn: false });
   const bad = readCustomer({ name: "S", phone: "123", email: "nope", ageConfirmed: false });
   assert.deepEqual(Object.keys(bad.errors).sort(), ["ageConfirmed", "email", "name", "phone"]);
 });
