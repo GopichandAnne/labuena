@@ -1,6 +1,6 @@
 // Runs in the browser only: reads and writes spreadsheets and prepares photos
 // before upload, so the Worker never spends CPU time on file formats.
-import { catalogCategories } from "../../catalog/catalog-data.ts";
+import { catalogCategories } from "../../(shop)/catalog/catalog-data.ts";
 import { INVENTORY_COLUMNS, INVENTORY_SHEET_NAME } from "../../../backend/inventory/columns.ts";
 import { parseCsv } from "../../../backend/inventory/csv.ts";
 import type { ProductRecord } from "../../../backend/inventory/plan.ts";

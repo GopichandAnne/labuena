@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { changeQuantity } from "../app/catalog/cart.ts";
+import { changeQuantity } from "../app/(shop)/catalog/cart.ts";
 
 test("adds items, updates quantities, and removes empty lines without mutating the cart", () => {
   const cart = { first: 1 };

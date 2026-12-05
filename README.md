@@ -64,6 +64,20 @@ files. They are resized to 1600px in the browser before upload.
 - Photos in `public/images/catalog/` that ship with the site can also be used by
   file name.
 
+## Age verification
+
+Every shop page (`app/(shop)/`) sits behind a 21+ gate. Visitors confirm their age
+once and the answer is kept in a cookie on that device for 30 days. Answering
+"no" leads to `/age-restricted`. The page is still rendered underneath the gate,
+so search engines can read it, but it can't be used until the visitor confirms.
+The gate is a plain form, so it works without JavaScript. The admin, the API and
+the restricted page are not gated. The logic is in `backend/age/gate.ts`.
+
+This gate is self-declared. Real ID checks happen in the shop: staff check photo
+ID at pickup. Shipping vapes or tobacco would also need a third-party
+age-verification service at checkout and an adult signature on delivery
+(PACT Act).
+
 ## Run locally
 
 Use Node.js 22.13 or later. Check out the project in a folder without `#` in its
@@ -113,7 +127,8 @@ need more. Spreadsheets are read in the browser to keep server work small.
 
 | Path | What's there |
 | --- | --- |
-| `app/catalog/` | Storefront catalog: filters, search, stock badges, cart. Categories are defined in `catalog-data.ts`; add one there to make it available in the sheet. |
+| `app/(shop)/` | Shop pages (home and catalog) and the 21+ gate in `layout.tsx`. |
+| `app/(shop)/catalog/` | Storefront catalog: filters, search, stock badges, cart. Categories are defined in `catalog-data.ts`; add one there to make it available in the sheet. |
 | `app/admin/` | Admin sign-in and the inventory/photos page. `workbook.ts` reads and writes spreadsheets in the browser. |
 | `app/api/admin/` | Admin API: sign-in, sync preview/apply, inventory export, photos. All require a session; writes must come from the site's own pages. |
 | `backend/inventory/` | Spreadsheet columns, parsing and validation (`sheet.ts`), photo matching (`images.ts`), the sync planner (`plan.ts`) and database writes (`store.ts`). |

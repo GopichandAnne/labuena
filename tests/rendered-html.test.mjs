@@ -46,8 +46,9 @@ async function fetchWorker(path, init = {}) {
   return worker.fetch(new Request(new URL(path, ORIGIN), init), env, { waitUntil() {}, passThroughOnException() {} });
 }
 
-async function render(path) {
-  const response = await fetchWorker(path, { headers: { accept: "text/html" } });
+/** A visitor who has confirmed they're 21+. Pass `{ cookie: "" }` for a first visit. */
+async function render(path, { cookie = "age_ok=21" } = {}) {
+  const response = await fetchWorker(path, { headers: { accept: "text/html", cookie } });
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
   return response.text();
@@ -205,4 +206,38 @@ test("every sample product photo exists in public/", async () => {
     assert.match(image, /^\/images\/catalog\//);
     await access(new URL(`../public${image}`, import.meta.url));
   }
+});
+
+test("shop pages are behind the 21+ gate until the visitor confirms", async () => {
+  await setUp();
+  for (const path of ["/", "/catalog"]) {
+    const html = await render(path, { cookie: "" });
+    assert.match(html, /Are you 21 or older\?/, path);
+    assert.match(html, /<div class="age-gated" inert="">/, path);
+    assert.doesNotMatch(await render(path), /Are you 21 or older/, path);
+  }
+  // The page is still there underneath, for search engines.
+  assert.match(await render("/catalog", { cookie: "" }), /Geek Bar Pulse · Miami Mint/);
+  // Admin and the restricted page are never gated.
+  assert.doesNotMatch(await render("/admin/login", { cookie: "" }), /Are you 21 or older/);
+  const restricted = await render("/age-restricted", { cookie: "" });
+  assert.match(restricted, /Sorry, you must be 21 or older/);
+  assert.doesNotMatch(restricted, /Are you 21 or older/);
+});
+
+test("answering the age gate", async () => {
+  await setUp();
+  const answer = (answer, next) =>
+    fetchWorker("/api/age", { method: "POST", body: new URLSearchParams({ answer, next }) });
+
+  const yes = await answer("yes", "/catalog?q=mint");
+  assert.equal(yes.status, 303);
+  assert.equal(yes.headers.get("location"), `${ORIGIN}/catalog?q=mint`);
+  assert.match(yes.headers.get("set-cookie"), /^age_ok=21; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax$/);
+
+  assert.equal((await answer("yes", "https://evil.example/")).headers.get("location"), `${ORIGIN}/`);
+
+  const no = await answer("no", "/catalog");
+  assert.equal(no.headers.get("location"), `${ORIGIN}/age-restricted`);
+  assert.equal(no.headers.get("set-cookie"), null);
 });

@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import type { CatalogProduct } from "../../app/catalog/catalog-data.ts";
+import type { CatalogProduct } from "../../app/(shop)/catalog/catalog-data.ts";
 import { getDb, isMissingTableError, type Database } from "../db/index.ts";
 import { products } from "../db/schema.ts";
 

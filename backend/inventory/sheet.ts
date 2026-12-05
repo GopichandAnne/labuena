@@ -1,4 +1,4 @@
-import { catalogCategories, findCategory } from "../../app/catalog/catalog-data.ts";
+import { catalogCategories, findCategory } from "../../app/(shop)/catalog/catalog-data.ts";
 import { INVENTORY_COLUMNS, columnForHeader, type InventoryField } from "./columns.ts";
 
 /** A spreadsheet cell as sent from the browser. Dates arrive as ISO strings. */

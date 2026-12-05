@@ -61,7 +61,7 @@ export default function CartDrawer({ drawerRef, products: catalogProducts, cart,
           <span>{hasUnpriced ? "Priced items subtotal" : "Subtotal"}</span>
           <strong>{money.format(subtotal / 100)}</strong>
         </div>}
-        <p>Online orders aren’t open yet. Call or visit the shop to buy.</p>
+        <p>Online orders aren’t open yet. Call or visit the shop to buy, and bring a valid photo ID showing you’re 21 or older.</p>
         <form method="dialog"><button className="button button--primary">Continue browsing</button></form>
       </footer>
     </dialog>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { catalogCategories } from "../../catalog/catalog-data.ts";
+import { catalogCategories } from "../../(shop)/catalog/catalog-data.ts";
 import type { FieldChange, ProductRecord } from "../../../backend/inventory/plan.ts";
 import type { SyncPreview } from "../../../backend/inventory/service.ts";
 import type { Cell, InventoryIssue } from "../../../backend/inventory/sheet.ts";

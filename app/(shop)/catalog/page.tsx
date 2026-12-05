@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getStorefrontProducts } from "../../backend/catalog/products.ts";
+import { getStorefrontProducts } from "../../../backend/catalog/products.ts";
 import CatalogExplorer from "./CatalogExplorer";
 import "./storefront.css";
 
