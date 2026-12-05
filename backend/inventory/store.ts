@@ -1,0 +1,122 @@
+import { desc, eq, inArray, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
+import type { Database } from "../db/index.ts";
+import { inventorySyncs, products, type InventorySyncRow } from "../db/schema.ts";
+import { resolveImage, type ImageLibrary } from "./images.ts";
+import type { ProductRecord, SyncPlan } from "./plan.ts";
+
+/** D1 allows 100 bound parameters per statement; a product row uses 12. */
+const ROWS_PER_INSERT = 8;
+const SKUS_PER_UPDATE = 90;
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let index = 0; index < items.length; index += size) chunks.push(items.slice(index, index + size));
+  return chunks;
+}
+
+/** Every product, listed or hidden, in featured order. */
+export async function loadProductRecords(db: Database): Promise<ProductRecord[]> {
+  return db
+    .select({
+      sku: products.sku,
+      name: products.name,
+      categoryId: products.categoryId,
+      brand: products.brand,
+      description: products.description,
+      priceCents: products.priceCents,
+      stock: products.stock,
+      status: products.status,
+      imageRef: products.imageRef,
+      image: products.image,
+      tags: products.tags,
+      sortOrder: products.sortOrder,
+    })
+    .from(products)
+    .orderBy(products.sortOrder, products.name);
+}
+
+export type AppliedSync = {
+  added: number;
+  updated: number;
+  hidden: number;
+  unchanged: number;
+};
+
+/**
+ * Writes a sync plan in a single D1 batch, which runs as one transaction: a
+ * failure part-way leaves the catalog exactly as it was.
+ */
+export async function applySyncPlan(db: Database, plan: SyncPlan, fileName: string): Promise<AppliedSync> {
+  const summary: AppliedSync = {
+    added: plan.added.length,
+    updated: plan.updated.length,
+    hidden: plan.hidden.length,
+    unchanged: plan.unchanged,
+  };
+  const statements: BatchItem<"sqlite">[] = [];
+
+  for (const rows of chunk(plan.writes, ROWS_PER_INSERT)) {
+    statements.push(
+      db
+        .insert(products)
+        .values(rows)
+        .onConflictDoUpdate({
+          target: products.sku,
+          set: {
+            name: sql.raw("excluded.name"),
+            categoryId: sql.raw("excluded.category_id"),
+            brand: sql.raw("excluded.brand"),
+            description: sql.raw("excluded.description"),
+            priceCents: sql.raw("excluded.price_cents"),
+            stock: sql.raw("excluded.stock"),
+            status: sql.raw("excluded.status"),
+            imageRef: sql.raw("excluded.image_ref"),
+            image: sql.raw("excluded.image"),
+            tags: sql.raw("excluded.tags"),
+            sortOrder: sql.raw("excluded.sort_order"),
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+          },
+        }),
+    );
+  }
+
+  for (const skus of chunk(plan.hidden.map((product) => product.sku), SKUS_PER_UPDATE)) {
+    statements.push(
+      db.update(products).set({ status: "hidden", updatedAt: sql`CURRENT_TIMESTAMP` }).where(inArray(products.sku, skus)),
+    );
+  }
+
+  statements.push(
+    db.insert(inventorySyncs).values({
+      fileName: fileName.slice(0, 200) || "inventory",
+      mode: plan.mode,
+      rowCount: plan.added.length + plan.updated.length + plan.unchanged,
+      ...summary,
+    }),
+  );
+
+  await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  return summary;
+}
+
+export async function listRecentSyncs(db: Database, limit = 10): Promise<InventorySyncRow[]> {
+  return db.select().from(inventorySyncs).orderBy(desc(inventorySyncs.id)).limit(limit);
+}
+
+/**
+ * Re-matches every product's photo against the current photo library, so a
+ * photo uploaded (or deleted) after the last sync takes effect immediately.
+ * Returns how many products changed.
+ */
+export async function relinkPhotos(db: Database, library: ImageLibrary): Promise<number> {
+  const statements: BatchItem<"sqlite">[] = [];
+  for (const product of await loadProductRecords(db)) {
+    const { image } = resolveImage(product.imageRef, product.sku, library);
+    if (image !== product.image) {
+      statements.push(db.update(products).set({ image, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(products.sku, product.sku)));
+    }
+  }
+  if (statements.length) await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
+  return statements.length;
+}

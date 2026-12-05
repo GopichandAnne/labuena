@@ -2,33 +2,42 @@
 
 import { useMemo, useRef, useState } from "react";
 import CartDrawer from "./CartDrawer";
-import { catalogCategories, catalogIsPreview, catalogProducts } from "./catalog-data";
+import { LOW_STOCK_THRESHOLD, catalogCategories, type CatalogProduct } from "./catalog-data";
 import { changeQuantity } from "./cart";
+import { imageSrc } from "./image-src";
 import { sortProducts, type ProductSort } from "./product-sort";
 import { matchesSearch, searchWords } from "./product-search";
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const brands = [...new Set(catalogProducts.flatMap(({ brand }) => brand ? [brand] : []))].sort();
 const categoryNames = new Map(catalogCategories.map(({ id, name }) => [id, name]));
 
-export default function CatalogExplorer() {
+function stockLabel(stock: number | undefined) {
+  if (stock === undefined) return null;
+  if (stock <= 0) return "Sold out";
+  if (stock <= LOW_STOCK_THRESHOLD) return `Only ${stock} left`;
+  return null;
+}
+
+export default function CatalogExplorer({ products }: { products: CatalogProduct[] }) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
   const [sort, setSort] = useState<ProductSort>("featured");
   // shortcut: page-session cart only, add persistence when checkout is defined.
   const [cart, setCart] = useState<Record<string, number>>({});
+  const brands = useMemo(() => [...new Set(products.flatMap(({ brand }) => brand ? [brand] : []))].sort(), [products]);
+  const stockById = useMemo(() => new Map(products.map(({ id, stock }) => [id, stock ?? Infinity])), [products]);
   const drawerRef = useRef<HTMLDialogElement>(null);
   const itemCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
-  const updateCart = (id: string, delta: number) => setCart((current) => changeQuantity(current, id, delta));
+  const updateCart = (id: string, delta: number) => setCart((current) => changeQuantity(current, id, delta, stockById.get(id) ?? 0));
   const selectedCategory = catalogCategories.find((category) => category.id === activeCategory);
-  const hasProducts = catalogProducts.length > 0;
+  const hasProducts = products.length > 0;
 
   const visibleProducts = useMemo(() => {
     const terms = searchWords(query);
 
-    return sortProducts(catalogProducts.filter((product) => {
+    return sortProducts(products.filter((product) => {
       const matchesCategory = activeCategory === "all" || product.categoryId === activeCategory;
       return matchesCategory && (!brand || product.brand === brand) && matchesSearch(terms, [
         product.name,
@@ -38,7 +47,7 @@ export default function CatalogExplorer() {
         ...(product.tags ?? []),
       ]);
     }), sort);
-  }, [activeCategory, brand, query, sort]);
+  }, [activeCategory, brand, products, query, sort]);
 
   function clearFilters() {
     setQuery("");
@@ -52,7 +61,7 @@ export default function CatalogExplorer() {
       <div className="shop-intro">
         <p className="section-label"># Smoke Shop · North Austin</p>
         <h1 id="all-products-title">Shop <span>catalog</span></h1>
-        <p>{catalogIsPreview ? "Sample prices only. We haven’t confirmed what’s in stock." : hasProducts ? "Online checkout isn’t available yet." : "Products aren’t listed online yet."}</p>
+        <p>{hasProducts ? "Prices and stock come straight from the shop. Online checkout is coming soon." : "Products aren’t listed online yet."}</p>
       </div>
 
       {hasProducts && <div className="shop-options">
@@ -112,16 +121,20 @@ export default function CatalogExplorer() {
         <div className="catalog-products" aria-live="polite">
           {visibleProducts.map((product) => {
             const category = catalogCategories.find((item) => item.id === product.categoryId);
+            const label = stockLabel(product.stock);
+            const soldOut = product.stock !== undefined && product.stock <= 0;
+            const inCart = cart[product.id] ?? 0;
+            const atLimit = product.stock !== undefined && inCart >= product.stock;
 
             return (
-              <article className="catalog-product" key={product.id}>
+              <article className={`catalog-product${soldOut ? " is-sold-out" : ""}`} key={product.id}>
                 <div className="catalog-product__visual" style={{ backgroundImage: `url("${basePath}/images/catalog/studio.webp")` }}>
                   {product.image ? (
-                    <img className="is-packshot" src={`${basePath}${product.image}`} alt={product.name} loading="lazy" />
+                    <img className="is-packshot" src={imageSrc(product.image)} alt={product.name} loading="lazy" />
                   ) : (
                     <div className="shop-product-placeholder" aria-hidden="true"><b>#</b><small>{category?.name}</small></div>
                   )}
-                  {product.availability && <em>{product.availability}</em>}
+                  {label && <em className={soldOut ? "is-sold-out" : "is-low"}>{label}</em>}
                 </div>
                 <div className="catalog-product__copy">
                   <p>{product.brand ?? category?.name}</p>
@@ -131,7 +144,15 @@ export default function CatalogExplorer() {
                     <small>{category?.name}</small>
                     <strong>{product.priceCents == null ? "Call for price" : usd.format(product.priceCents / 100)}</strong>
                   </div>
-                  <button className="button button--primary shop-add" type="button" onClick={() => { updateCart(product.id, 1); drawerRef.current?.showModal(); }} aria-label={`Add ${product.name} to cart`}>Add to cart</button>
+                  <button
+                    className="button button--primary shop-add"
+                    type="button"
+                    disabled={soldOut || atLimit}
+                    onClick={() => { updateCart(product.id, 1); drawerRef.current?.showModal(); }}
+                    aria-label={soldOut ? `${product.name} is sold out` : `Add ${product.name} to cart`}
+                  >
+                    {soldOut ? "Sold out" : atLimit ? "All in your cart" : "Add to cart"}
+                  </button>
                 </div>
               </article>
             );
@@ -155,9 +176,9 @@ export default function CatalogExplorer() {
           <button type="button" onClick={clearFilters}>Clear filters</button>
         </div>
       )}
-      <CartDrawer drawerRef={drawerRef} cart={cart} itemCount={itemCount} updateCart={updateCart} />
-      {!catalogIsPreview && <aside className="shop-visit">
-        <div><h2>Find it in-store</h2><p>Online product listings are not live inventory. Call to check availability.</p></div>
+      <CartDrawer drawerRef={drawerRef} products={products} cart={cart} itemCount={itemCount} updateCart={updateCart} />
+      {hasProducts && <aside className="shop-visit">
+        <div><h2>Want it today?</h2><p>Call to hold an item, or stop by the shop.</p></div>
         <a className="button button--primary" href="tel:+15125687868">Call the shop</a>
         <a className="button button--glass" href={`${basePath}/#visit`}>Plan your visit</a>
       </aside>}

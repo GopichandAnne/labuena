@@ -1,5 +1,3 @@
-import products from "./products.json";
-
 export type CatalogCategory = {
   id: string;
   name: string;
@@ -8,8 +6,11 @@ export type CatalogCategory = {
   image: string;
   alt: string;
   includes: string[];
+  /** Other words accepted in the spreadsheet's Category column. */
+  aliases: string[];
 };
 
+/** A product as the storefront sees it. `id` is the product's SKU. */
 export type CatalogProduct = {
   id: string;
   name: string;
@@ -18,11 +19,13 @@ export type CatalogProduct = {
   description?: string;
   image?: string;
   priceCents?: number;
-  imageSource?: string;
-  productSource?: string;
-  availability?: "In stock" | "Low stock" | "Call to confirm";
+  /** Units on hand, or undefined when stock isn't tracked. */
+  stock?: number;
   tags?: string[];
 };
+
+/** Up to this many units on hand shows "Only N left". */
+export const LOW_STOCK_THRESHOLD = 5;
 
 export const catalogCategories: CatalogCategory[] = [
   {
@@ -34,6 +37,7 @@ export const catalogCategories: CatalogCategory[] = [
     image: "/images/vape.jpg",
     alt: "Black vape device surrounded by natural vapor",
     includes: ["Disposables", "Device kits"],
+    aliases: ["vape", "disposables", "disposable", "devices", "device kits"],
   },
   {
     id: "refills",
@@ -43,6 +47,7 @@ export const catalogCategories: CatalogCategory[] = [
     image: "/images/catalog/foger-switch-pro-30k-pod-gummy-bear.webp",
     alt: "Foger Switch Pro replacement pod",
     includes: ["Replacement pods"],
+    aliases: ["refill", "pods", "pod", "replacement pods"],
   },
   {
     id: "premium-cigars",
@@ -53,6 +58,7 @@ export const catalogCategories: CatalogCategory[] = [
     image: "/images/cigars.jpg",
     alt: "Premium cigar resting on a wooden humidor",
     includes: ["Everyday favorites", "Premium sticks", "Special occasions", "Accessories"],
+    aliases: ["cigars", "cigar", "premium cigar"],
   },
   {
     id: "glass-hookah",
@@ -63,6 +69,7 @@ export const catalogCategories: CatalogCategory[] = [
     image: "/images/hookah.jpg",
     alt: "Illuminated glass hookah in a lounge",
     includes: ["Functional glass", "Hookahs", "Bowls & hoses", "Charcoal"],
+    aliases: ["glass", "hookah", "hookahs", "glass and hookah", "shisha", "charcoal"],
   },
   {
     id: "daily-essentials",
@@ -73,6 +80,7 @@ export const catalogCategories: CatalogCategory[] = [
     image: "/images/glass.jpg",
     alt: "Hookah and accessories on a wooden table",
     includes: ["Papers & wraps", "Trays & grinders", "Lighters", "Storage & cleaning"],
+    aliases: ["essentials", "accessories", "accessory", "papers", "lighters", "grinders"],
   },
   {
     id: "botanicals",
@@ -82,9 +90,17 @@ export const catalogCategories: CatalogCategory[] = [
     image: "",
     alt: "",
     includes: [],
+    aliases: ["botanical", "edibles", "edible", "gummies", "kratom", "botanicals and edibles"],
   },
 ];
 
-// shortcut: local snapshot, replace with verified records from the Sheets export.
-export const catalogIsPreview = true;
-export const catalogProducts: CatalogProduct[] = products;
+const categoryKey = (value: string) => value.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "");
+const categoriesByKey = new Map<string, CatalogCategory>();
+for (const category of catalogCategories) {
+  for (const name of [category.id, category.name, ...category.aliases]) categoriesByKey.set(categoryKey(name), category);
+}
+
+/** Finds a category by its ID, name or one of its aliases, ignoring case and punctuation. */
+export function findCategory(value: string): CatalogCategory | undefined {
+  return categoriesByKey.get(categoryKey(value));
+}

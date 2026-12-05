@@ -1,0 +1,36 @@
+// Cloudflare Worker configuration for the storefront.
+// Local development (npm run dev) simulates every binding below on your machine.
+// Before the first deploy, follow "Deploy to Cloudflare" in README.md to create
+// the real D1 database and R2 bucket, then paste the database_id here.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "labuena",
+  "main": "./backend/worker/index.ts",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      // Products, stock levels and the inventory sync history.
+      "binding": "DB",
+      "database_name": "labuena",
+      "database_id": "00000000-0000-4000-8000-000000000000",
+      "migrations_dir": "backend/drizzle"
+    }
+  ],
+  "r2_buckets": [
+    {
+      // Product photos uploaded from /admin/inventory.
+      "binding": "MEDIA",
+      "bucket_name": "labuena-media"
+    }
+  ],
+  "ratelimits": [
+    {
+      // Slows down password guessing on /admin/login.
+      "name": "LOGIN_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 10, "period": 60 }
+    }
+  ]
+}

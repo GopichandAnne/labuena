@@ -1,11 +1,12 @@
 import type { Ref } from "react";
-import { catalogIsPreview, catalogProducts } from "./catalog-data";
+import type { CatalogProduct } from "./catalog-data";
+import { imageSrc } from "./image-src";
 
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export default function CartDrawer({ drawerRef, cart, itemCount, updateCart }: {
+export default function CartDrawer({ drawerRef, products: catalogProducts, cart, itemCount, updateCart }: {
   drawerRef: Ref<HTMLDialogElement>;
+  products: CatalogProduct[];
   cart: Record<string, number>;
   itemCount: number;
   updateCart: (id: string, delta: number) => void;
@@ -34,9 +35,9 @@ export default function CartDrawer({ drawerRef, cart, itemCount, updateCart }: {
           </div>
         ) : (
           <ul>
-            {products.map(({ id, name, brand, image, priceCents }) => (
+            {products.map(({ id, name, brand, image, priceCents, stock }) => (
               <li key={id}>
-                <div className="cart-photo">{image && <img src={`${basePath}${image}`} alt="" loading="lazy" />}</div>
+                <div className="cart-photo">{image && <img src={imageSrc(image)} alt="" loading="lazy" />}</div>
                 <div className="cart-item">
                   {brand && <small>{brand}</small>}
                   <h3>{name}</h3>
@@ -45,7 +46,7 @@ export default function CartDrawer({ drawerRef, cart, itemCount, updateCart }: {
                     <div className="shop-quantity" role="group" aria-label={`Quantity of ${name}`}>
                       <button type="button" aria-label={`Decrease quantity of ${name}`} onClick={() => updateCart(id, -1)}>−</button>
                       <span>{cart[id]}</span>
-                      <button type="button" aria-label={`Increase quantity of ${name}`} onClick={() => updateCart(id, 1)}>+</button>
+                      <button type="button" aria-label={`Increase quantity of ${name}`} disabled={stock !== undefined && cart[id] >= stock} onClick={() => updateCart(id, 1)}>+</button>
                     </div>
                     <button className="cart-remove" type="button" aria-label={`Remove ${name} from cart`} onClick={() => updateCart(id, -cart[id])}>Remove</button>
                   </div>
@@ -60,7 +61,7 @@ export default function CartDrawer({ drawerRef, cart, itemCount, updateCart }: {
           <span>{hasUnpriced ? "Priced items subtotal" : "Subtotal"}</span>
           <strong>{money.format(subtotal / 100)}</strong>
         </div>}
-        <p>{catalogIsPreview ? "Sample prices only. Online orders aren’t open yet." : "Online orders aren’t open yet."}</p>
+        <p>Online orders aren’t open yet. Call or visit the shop to buy.</p>
         <form method="dialog"><button className="button button--primary">Continue browsing</button></form>
       </footer>
     </dialog>

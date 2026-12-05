@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getStorefrontProducts } from "../../backend/catalog/products.ts";
 import CatalogExplorer from "./CatalogExplorer";
 import "./storefront.css";
 
@@ -10,7 +11,12 @@ export const metadata: Metadata = {
     "Explore vapes, premium cigars, glass, hookah, and daily essentials at # Smoke Shop on North Lamar.",
 };
 
-export default function CatalogPage() {
+// Render on every request so price and stock changes from the admin show immediately.
+export const dynamic = "force-dynamic";
+
+export default async function CatalogPage() {
+  const products = await getStorefrontProducts();
+
   return (
     <main className="catalog-page storefront">
       <div className="age-note">21+ • Please enjoy responsibly</div>
@@ -28,7 +34,7 @@ export default function CatalogPage() {
         </nav>
       </header>
 
-      <CatalogExplorer />
+      <CatalogExplorer products={products} />
 
       <footer className="footer shell catalog-footer">
         <div className="footer__brand">
