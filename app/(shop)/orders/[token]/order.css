@@ -1,0 +1,15 @@
+.order-page h1 { margin-bottom: 12px; }
+.order-lede { color: #cfcdd3; font-size: 1.1rem; margin: 0 0 22px; max-width: 640px; }
+.order-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 22px; }
+.order-actions .button { cursor: pointer; font: inherit; font-weight: 700; }
+.order-actions p { width: 100%; }
+.order-steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; margin: 0 0 26px; counter-reset: step; }
+.order-steps li { padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line); color: var(--muted); font-weight: 600; counter-increment: step; }
+.order-steps li::before { content: counter(step) ". "; }
+.order-steps li.is-done { border-color: var(--green); color: var(--white); background: #31ff480f; }
+.order-lines li { grid-template-columns: minmax(0, 1fr) auto; }
+.order-facts { display: grid; gap: 10px; margin: 0 0 14px; }
+.order-facts div { display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
+.order-facts dt { color: var(--muted); }
+.order-facts dd { margin: 0; }
+.order-id-note { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: #31ff480d; border: 1px solid #31ff4840; }

@@ -1,3 +1,11 @@
 # Copy this file to .dev.vars for local development. Never commit .dev.vars.
 # Password for /admin (inventory sync and photo uploads). Use 12+ characters.
 ADMIN_PASSWORD=change-me-local-only
+
+# Authorize.net sandbox credentials (Account → Settings → API Credentials & Keys
+# in your sandbox account at sandbox.authorize.net). Leave blank to offer only
+# "pay at pickup".
+AUTHNET_API_LOGIN_ID=
+AUTHNET_TRANSACTION_KEY=
+# Signature Key, for verifying webhooks (same page). Optional.
+AUTHNET_SIGNATURE_KEY=

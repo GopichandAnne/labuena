@@ -118,3 +118,7 @@
 .admin-login__card { width: min(420px, 100%); display: grid; gap: 14px; }
 .admin-login__card h1 { font-size: 2rem; }
 .admin-login__card .admin-muted { margin: 0; }
+
+.admin-tabs { display: flex; gap: 6px; margin-top: 14px; }
+.admin-tabs a { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; font-weight: 600; color: var(--muted); }
+.admin-tabs a[aria-current=page] { border-color: var(--green); color: var(--white); background: #31ff4814; }

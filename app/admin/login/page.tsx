@@ -14,7 +14,7 @@ const messages: Record<string, string> = {
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  if (await hasAdminSession()) redirect("/admin/inventory");
+  if (await hasAdminSession()) redirect("/admin/orders");
   const { error } = await searchParams;
   const message = typeof error === "string" ? messages[error] : adminPassword() ? undefined : messages.setup;
 
@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <form method="post" action="/api/admin/login" className="admin-card admin-login__card">
         <p className="admin-eyebrow"># Smoke Shop</p>
         <h1>Shop admin</h1>
-        <p className="admin-muted">Sign in to update inventory and photos.</p>
+        <p className="admin-muted">Sign in to manage orders, inventory and photos.</p>
         {message && <p className="admin-alert admin-alert--error" role="alert">{message}</p>}
         <label className="admin-field">
           Password

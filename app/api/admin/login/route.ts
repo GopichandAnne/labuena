@@ -17,5 +17,5 @@ export async function POST(request: Request) {
   if (typeof password !== "string" || !(await passwordMatches(password))) {
     return redirect(request, "/admin/login?error=password");
   }
-  return redirect(request, "/admin/inventory", sessionCookie(request, await createSessionValue()));
+  return redirect(request, "/admin/orders", sessionCookie(request, await createSessionValue()));
 }

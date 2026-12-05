@@ -1,0 +1,203 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
+
+type Order = OrderRow & { items: OrderItemRow[] };
+type Action = "ready" | "picked_up" | "cancel" | "refunded";
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const format = (cents: number) => money.format(cents / 100);
+const REFRESH_MS = 30_000;
+
+function when(value: string | null) {
+  if (!value) return "";
+  return new Date(`${value.replace(" ", "T")}Z`).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit", month: "short", day: "numeric" });
+}
+
+function ageHours(value: string) {
+  return (Date.now() - new Date(`${value.replace(" ", "T")}Z`).getTime()) / 3_600_000;
+}
+
+async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });
+  if (response.status === 401) {
+    window.location.assign("/admin/login");
+    throw new Error("Your session has ended.");
+  }
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) throw new Error(body.error ?? `The server answered ${response.status}.`);
+  return body;
+}
+
+function PaymentBadge({ order }: { order: Order }) {
+  if (order.paymentStatus === "refund_due") return <span className="order-badge is-alert">Refund due</span>;
+  if (order.paymentStatus === "refunded") return <span className="order-badge">Refunded</span>;
+  if (order.paymentStatus === "paid") return <span className="order-badge is-ok">Paid by card</span>;
+  if (order.paymentMethod === "pickup") return <span className="order-badge is-warn">Collect {format(order.totalCents)}</span>;
+  return <span className="order-badge">Awaiting card payment</span>;
+}
+
+function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: Order, action: Action, extra?: { idChecked?: boolean; reason?: string }) => void; busy: boolean }) {
+  const [handingOver, setHandingOver] = useState(false);
+  const [idChecked, setIdChecked] = useState(false);
+  const overdue = order.status === "ready" && order.readyAt && ageHours(order.readyAt) > 72;
+  const cancel = () => {
+    const reason = window.prompt(`Cancel order ${order.number}? Its items go back on the shelf.${order.paymentStatus === "paid" ? " It was paid by card, so it will be marked for a refund." : ""}\n\nReason (optional):`, "");
+    if (reason !== null) onAction(order, "cancel", { reason: reason || undefined });
+  };
+
+  return (
+    <article className={`order-card is-${order.status}`} aria-labelledby={`order-${order.id}`}>
+      <header>
+        <h3 id={`order-${order.id}`}>{order.number}</h3>
+        <PaymentBadge order={order} />
+      </header>
+      <p className="order-card__who">
+        <b>{order.customerName}</b> · <a href={`tel:${order.customerPhone.replace(/\D/g, "")}`}>{order.customerPhone}</a>
+        {order.customerEmail && <> · <a href={`mailto:${order.customerEmail}`}>{order.customerEmail}</a></>}
+      </p>
+      <p className="admin-muted order-card__time">
+        Placed {when(order.createdAt)}
+        {order.status === "pending_payment" && order.expiresAt && <> · released {when(order.expiresAt)} if unpaid</>}
+        {order.readyAt && order.status === "ready" && <> · ready {when(order.readyAt)}</>}
+        {overdue && <b className="order-overdue"> · waiting over 3 days</b>}
+        {order.pickedUpAt && <> · picked up {when(order.pickedUpAt)}</>}
+        {order.cancelledAt && <> · cancelled {when(order.cancelledAt)}{order.cancelReason ? ` (${order.cancelReason})` : ""}</>}
+      </p>
+      <ul className="order-card__items">
+        {order.items.map((item) => (
+          <li key={item.id}><b>{item.quantity}×</b> {item.name} <code>{item.sku}</code></li>
+        ))}
+      </ul>
+      {order.notes && <p className="order-card__notes">“{order.notes}”</p>}
+      <p className="order-card__total">Total {format(order.totalCents)} <small>incl. {format(order.taxCents)} tax</small></p>
+      {order.transactionId && <p className="admin-muted">Authorize.net transaction {order.transactionId}</p>}
+
+      {handingOver ? (
+        <div className="order-handover">
+          <label className="admin-check">
+            <input type="checkbox" checked={idChecked} onChange={(event) => setIdChecked(event.target.checked)} />
+            <span>
+              I checked a valid photo ID: the customer is <b>21 or older</b> and the name matches <b>{order.customerName}</b>.
+              {order.paymentStatus === "unpaid" && <small>Collect {format(order.totalCents)} before handing over.</small>}
+            </span>
+          </label>
+          <div className="admin-actions">
+            <button className="admin-button admin-button--primary" type="button" disabled={!idChecked || busy} onClick={() => onAction(order, "picked_up", { idChecked: true })}>
+              Confirm pickup
+            </button>
+            <button className="admin-button admin-button--quiet" type="button" onClick={() => { setHandingOver(false); setIdChecked(false); }}>Back</button>
+          </div>
+        </div>
+      ) : (
+        <div className="admin-actions">
+          {order.status === "placed" && <button className="admin-button admin-button--primary" type="button" disabled={busy} onClick={() => onAction(order, "ready")}>Mark ready</button>}
+          {(order.status === "placed" || order.status === "ready") && <button className="admin-button" type="button" disabled={busy} onClick={() => setHandingOver(true)}>Hand over…</button>}
+          {(order.status === "placed" || order.status === "ready" || order.status === "pending_payment") && <button className="admin-button admin-button--quiet" type="button" disabled={busy} onClick={cancel}>Cancel order</button>}
+          {order.paymentStatus === "refund_due" && (
+            <button className="admin-button" type="button" disabled={busy} onClick={() => window.confirm(`Mark ${order.number} as refunded? Refund transaction ${order.transactionId ?? ""} in Authorize.net first.`) && onAction(order, "refunded")}>
+              Mark refunded
+            </button>
+          )}
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default function OrdersAdmin() {
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState<number | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
+  const knownIds = useRef<Set<number> | null>(null);
+  const [newIds, setNewIds] = useState<Set<number>>(new Set());
+
+  const refresh = useCallback(async () => {
+    try {
+      const { orders: next } = await api<{ orders: Order[] }>("/api/admin/orders");
+      // Highlight orders that arrived since the page was opened.
+      if (knownIds.current) {
+        const arrived = next.filter((order) => !knownIds.current!.has(order.id)).map((order) => order.id);
+        if (arrived.length) setNewIds((current) => new Set([...current, ...arrived]));
+      }
+      knownIds.current = new Set(next.map((order) => order.id));
+      setOrders(next);
+      setError("");
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const interval = window.setInterval(refresh, REFRESH_MS);
+    return () => window.clearInterval(interval);
+  }, [refresh]);
+
+  useEffect(() => {
+    const waiting = orders?.filter((order) => order.status === "placed").length ?? 0;
+    document.title = waiting ? `(${waiting}) Orders | Shop admin` : "Orders | Shop admin";
+  }, [orders]);
+
+  async function act(order: Order, action: Action, extra: { idChecked?: boolean; reason?: string } = {}) {
+    setBusy(order.id);
+    try {
+      await api(`/api/admin/orders/${order.id}`, { method: "POST", body: JSON.stringify({ action, ...extra }) });
+      await refresh();
+    } catch (problem) {
+      setError((problem as Error).message);
+      await refresh();
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!orders) return <p className="admin-muted">{error || "Loading orders…"}</p>;
+
+  const groups: { title: string; hint: string; list: Order[] }[] = [
+    { title: "New", hint: "Pick these items and mark them ready.", list: orders.filter((order) => order.status === "placed") },
+    { title: "Ready for pickup", hint: "Check photo ID before handing over.", list: orders.filter((order) => order.status === "ready") },
+    { title: "Awaiting card payment", hint: "Released automatically if not paid in 30 minutes.", list: orders.filter((order) => order.status === "pending_payment") },
+  ];
+  const refundsDue = orders.filter((order) => order.paymentStatus === "refund_due");
+  const closed = orders.filter((order) => order.status === "picked_up" || order.status === "cancelled");
+
+  return (
+    <div className="admin-body">
+      {error && <p className="admin-alert admin-alert--error" role="alert">{error}</p>}
+      {refundsDue.length > 0 && (
+        <p className="admin-alert admin-alert--error">
+          {refundsDue.length} cancelled {refundsDue.length === 1 ? "order was" : "orders were"} paid by card and need a refund in Authorize.net: {refundsDue.map((order) => order.number).join(", ")}.
+        </p>
+      )}
+      {groups.map((group) => (
+        <section key={group.title} className="admin-card" aria-label={group.title}>
+          <h2>{group.title} <span className="order-count">{group.list.length}</span></h2>
+          <p className="admin-muted">{group.hint}</p>
+          {group.list.length === 0 ? (
+            <p className="admin-muted order-none">Nothing here.</p>
+          ) : (
+            <div className="order-grid">
+              {group.list.map((order) => (
+                <div key={order.id} className={newIds.has(order.id) ? "order-new" : undefined}>
+                  <OrderCard order={order} onAction={act} busy={busy === order.id} />
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      ))}
+      <section className="admin-card" aria-label="Closed orders">
+        <h2>Closed <span className="order-count">{closed.length}</span></h2>
+        <button className="admin-button" type="button" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"} recent picked up and cancelled orders</button>
+        {showClosed && (
+          <div className="order-grid order-grid--closed">
+            {closed.map((order) => <OrderCard key={order.id} order={order} onAction={act} busy={busy === order.id} />)}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

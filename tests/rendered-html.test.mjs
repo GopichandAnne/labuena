@@ -61,7 +61,7 @@ async function signIn() {
     body: new URLSearchParams({ password: PASSWORD }),
   });
   assert.equal(response.status, 303);
-  assert.equal(response.headers.get("location"), `${ORIGIN}/admin/inventory`);
+  assert.equal(response.headers.get("location"), `${ORIGIN}/admin/orders`);
   const cookie = response.headers.get("set-cookie");
   assert.match(cookie, /^admin_session=v1\.\d+\./);
   assert.match(cookie, /HttpOnly; SameSite=Strict/);
@@ -240,4 +240,84 @@ test("answering the age gate", async () => {
   const no = await answer("no", "/catalog");
   assert.equal(no.headers.get("location"), `${ORIGIN}/age-restricted`);
   assert.equal(no.headers.get("set-cookie"), null);
+});
+
+const json = (body) => ({ method: "POST", headers: { origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify(body) });
+const pickupDetails = { name: "Sam Rivera", phone: "512 555 0134", email: "", ageConfirmed: true };
+
+test("checkout: quote, place a pay-at-pickup order, view it, and staff hand it over", async () => {
+  await setUp();
+  const quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 2 }] }))).json();
+  assert.deepEqual(quote.paymentMethods, ["pickup"], "card payments stay off until Authorize.net keys are set");
+  assert.equal(quote.cart.totalCents, 5410);
+
+  // Asking for more than is available is refused before anything is created.
+  const tooMany = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 3 }], paymentMethod: "pickup", customer: pickupDetails }));
+  assert.equal(tooMany.status, 409);
+
+  const missingAge = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 1 }], paymentMethod: "pickup", customer: { ...pickupDetails, ageConfirmed: false } }));
+  assert.equal(missingAge.status, 400);
+  assert.ok((await missingAge.json()).fieldErrors.ageConfirmed);
+
+  const placed = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 2 }], paymentMethod: "pickup", customer: pickupDetails, expectedTotalCents: 5410 }));
+  assert.equal(placed.status, 201);
+  const { orderUrl } = await placed.json();
+  assert.match(orderUrl, /^\/orders\/[A-Za-z0-9_-]{32}$/);
+
+  // The reserved units disappear from the catalog.
+  assert.match(await render("/catalog"), /Sold out/);
+  const page = await render(orderUrl);
+  assert.match(page, /Order received/);
+  assert.match(page, /HS-[2-9A-Z]{6}/);
+  assert.match(page, /\(512\) \*\*\*-0134/, "the phone number is masked on the customer page");
+
+  const status = await (await fetchWorker(`/api${orderUrl}`)).json();
+  assert.equal(status.order.status, "placed");
+  assert.equal(status.order.customerPhone, "(512) ***-0134");
+
+  const cookie = await signIn();
+  const { orders } = await (await fetchWorker("/api/admin/orders", { headers: { cookie } })).json();
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].customerPhone, "(512) 555-0134");
+  const act = (body) => fetchWorker(`/api/admin/orders/${orders[0].id}`, { method: "POST", headers: { cookie, origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+  assert.equal((await act({ action: "ready" })).status, 200);
+  assert.match(await render(orderUrl), /Ready for pickup/);
+  const noId = await act({ action: "picked_up" });
+  assert.equal(noId.status, 409);
+  assert.match((await noId.json()).error, /photo ID/);
+  const done = await (await act({ action: "picked_up", idChecked: true })).json();
+  assert.deepEqual([done.order.status, done.order.paymentStatus], ["picked_up", "paid"]);
+  assert.equal((await act({ action: "ready" })).status, 409, "a picked-up order can't go back");
+  assert.equal((await fetchWorker("/api/admin/orders")).status, 401);
+});
+
+test("checkout pages are behind the age gate, and ordering is protected", async () => {
+  await setUp();
+  assert.match(await render("/checkout", { cookie: "" }), /Are you 21 or older\?/);
+  assert.match(await render("/checkout"), /Checkout/);
+  assert.equal((await fetchWorker("/orders/not-a-real-token", { headers: { accept: "text/html", cookie: "age_ok=21" } })).status, 404);
+
+  const crossSite = await fetchWorker("/api/orders", { ...json({}), headers: { origin: "https://evil.example", "content-type": "application/json" } });
+  assert.equal(crossSite.status, 403);
+
+  const { env } = await import("./support/cloudflare-workers.mjs");
+  env.ORDER_LIMITER = { limit: async () => ({ success: false }) };
+  const limited = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 1 }], paymentMethod: "pickup", customer: pickupDetails }));
+  assert.equal(limited.status, 429);
+});
+
+test("card checkout is offered once Authorize.net is configured, and unsigned webhooks are refused", async () => {
+  const env = await setUp();
+  setTestEnv({ ...env, AUTHNET_API_LOGIN_ID: "login", AUTHNET_TRANSACTION_KEY: "key", PAY_AT_PICKUP: "false" });
+  const quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 1 }] }))).json();
+  assert.deepEqual(quote.paymentMethods, ["card"]);
+  const pickup = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 1 }], paymentMethod: "pickup", customer: pickupDetails }));
+  assert.equal(pickup.status, 400);
+
+  // Without a Signature Key the webhook endpoint is off; with one, bad signatures are refused.
+  assert.equal((await fetchWorker("/api/payments/authorize-net", { method: "POST", body: "{}" })).status, 404);
+  setTestEnv({ ...env, AUTHNET_API_LOGIN_ID: "login", AUTHNET_TRANSACTION_KEY: "key", AUTHNET_SIGNATURE_KEY: "ABCDEF" });
+  const unsigned = await fetchWorker("/api/payments/authorize-net", { method: "POST", headers: { "x-anet-signature": `sha512=${"0".repeat(128)}` }, body: "{}" });
+  assert.equal(unsigned.status, 401);
 });

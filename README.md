@@ -2,12 +2,12 @@
 
 Website and online catalog for # Smoke Shop in North Austin. Products, prices,
 stock and photos live in a database and are managed from an Excel spreadsheet
-through the admin at `/admin`. The cart works within a visit; checkout is not
-built yet.
+through the admin at `/admin`. Customers order online and pick up in
+store, paying by card online (Authorize.net) or at pickup.
 
 It runs on Cloudflare Workers: [vinext](https://github.com/cloudflare/vinext)
-(Next.js App Router on Vite), a **D1** database for products, an **R2** bucket for
-product photos and a rate limiter for admin sign-in.
+(Next.js App Router on Vite), a **D1** database for products and orders, an **R2** bucket for
+product photos, rate limiters for sign-in and ordering, and a cron trigger for order upkeep.
 
 ## Updating inventory (for shop staff)
 
@@ -78,6 +78,75 @@ ID at pickup. Shipping vapes or tobacco would also need a third-party
 age-verification service at checkout and an adult signature on delivery
 (PACT Act).
 
+## Orders and payments
+
+Customers order online and **pick up in store**; staff check photo ID at
+pickup. Checkout (`/checkout`) offers:
+
+- **Pay now by card** through Authorize.net's hosted payment page. Card details
+  are typed on Authorize.net's page and never touch this site. Available once
+  the Authorize.net keys are set (below).
+- **Pay at pickup** (cash or card in the shop). Turn it off with
+  `PAY_AT_PICKUP: "false"` in `wrangler.jsonc`.
+
+How it works:
+
+- Prices and stock are re-checked on the server when the order is placed. Sales
+  tax is added at `SALES_TAX_BPS` (825 = 8.25%); confirm the right rate with your
+  accountant.
+- Ordered items are **reserved** right away: the catalog shows stock minus open
+  orders, and the database refuses an order that would oversell (two people
+  can't both buy the last one).
+- An unpaid card order holds its items for 30 minutes, then is released
+  automatically. A scheduled job runs every 10 minutes to record payments and
+  release holds.
+- The customer gets an order page (`/orders/<private link>`) showing its status.
+  Bookmarking it is how they check on their order.
+- Placing orders is rate-limited per visitor (5 a minute), so nobody can tie up
+  stock with fake orders.
+
+**Staff** use **`/admin/orders`**. It refreshes every 30 seconds and shows the
+number of new orders in the tab title.
+
+1. *New:* pick the items, then **Mark ready**. The customer's page updates.
+2. *Ready for pickup:* when the customer arrives, **Hand over…**, tick that you
+   checked a valid photo ID (21+, name matches), collect payment if it's
+   pay-at-pickup, and **Confirm pickup**. The items come off stock.
+3. **Cancel order** releases the items. A cancelled order that was paid by card
+   is flagged *Refund due*. Refund it in the Authorize.net dashboard, then
+   click **Mark refunded**.
+
+### Setting up Authorize.net
+
+Stripe and most mainstream processors don't allow vape or tobacco sales, so card
+payments go through Authorize.net. You'll need a **high-risk merchant account**
+from a provider that accepts vape and tobacco merchants and connects to the
+Authorize.net gateway.
+
+1. **Test in the sandbox first.** Create a free sandbox account at
+   developer.authorize.net. In it, go to *Account → Settings → API Credentials &
+   Keys* to get the **API Login ID**, a **Transaction Key** and a **Signature
+   Key**. Put them in `.dev.vars` and restart `npm run dev`. Checkout now offers
+   card payment. Use test card `4111 1111 1111 1111` with any future expiry
+   date and any CVV.
+2. **Go live.** With your production Authorize.net account's keys:
+
+   ```sh
+   npx wrangler secret put AUTHNET_API_LOGIN_ID
+   npx wrangler secret put AUTHNET_TRANSACTION_KEY
+   npx wrangler secret put AUTHNET_SIGNATURE_KEY
+   ```
+
+   Set `"AUTHNET_ENVIRONMENT": "production"` in `wrangler.jsonc`, then
+   `npm run db:migrate:remote` and `npm run deploy`.
+3. **Webhook (recommended).** In Authorize.net, go to *Account → Webhooks* and
+   add `https://<your-site>/api/payments/authorize-net` for the event
+   `net.authorize.payment.authcapture.created`. Payments are then recorded
+   within seconds. Without it they're still recorded, when the customer returns
+   from the payment page or by the 10-minute job. Every notification's
+   signature is checked, and the transaction is re-read from the API before an
+   order is marked paid.
+
 ## Run locally
 
 Use Node.js 22.13 or later. Check out the project in a folder without `#` in its
@@ -111,6 +180,10 @@ npx wrangler login
 npx wrangler d1 create labuena          # copy the printed database_id into wrangler.jsonc
 npx wrangler r2 bucket create labuena-media
 npx wrangler secret put ADMIN_PASSWORD  # at least 12 characters
+# Card payments (optional; see "Setting up Authorize.net")
+npx wrangler secret put AUTHNET_API_LOGIN_ID
+npx wrangler secret put AUTHNET_TRANSACTION_KEY
+npx wrangler secret put AUTHNET_SIGNATURE_KEY
 npm run db:migrate:remote
 npm run deploy
 ```
@@ -127,13 +200,15 @@ need more. Spreadsheets are read in the browser to keep server work small.
 
 | Path | What's there |
 | --- | --- |
-| `app/(shop)/` | Shop pages (home and catalog) and the 21+ gate in `layout.tsx`. |
+| `app/(shop)/` | Shop pages (home, catalog, checkout, order status) and the 21+ gate in `layout.tsx`. |
 | `app/(shop)/catalog/` | Storefront catalog: filters, search, stock badges, cart. Categories are defined in `catalog-data.ts`; add one there to make it available in the sheet. |
-| `app/admin/` | Admin sign-in and the inventory/photos page. `workbook.ts` reads and writes spreadsheets in the browser. |
+| `app/admin/` | Admin sign-in, the orders page and the inventory/photos page. `workbook.ts` reads and writes spreadsheets in the browser. |
 | `app/api/admin/` | Admin API: sign-in, sync preview/apply, inventory export, photos. All require a session; writes must come from the site's own pages. |
 | `backend/inventory/` | Spreadsheet columns, parsing and validation (`sheet.ts`), photo matching (`images.ts`), the sync planner (`plan.ts`) and database writes (`store.ts`). |
 | `backend/db/` | Drizzle schema, D1 access and sample products. Migrations are in `backend/drizzle/`. |
 | `backend/media/` | Photo upload, validation and serving from R2 at `/media/…`. |
+| `backend/orders/` | Cart pricing and tax, customer details, order storage, stock reservation and staff actions. |
+| `backend/payments/` | Authorize.net client (hosted payment page, transaction checks, webhook signatures) and the payment service. |
 | `backend/auth/` | Admin password check and signed session cookie. |
 | `backend/worker/` | Cloudflare Worker entry point. |
 | `tests/` | Node test runner suites; `tests/support/` has the in-memory D1 and R2 used by them. |

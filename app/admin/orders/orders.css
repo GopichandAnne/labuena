@@ -1,0 +1,25 @@
+.order-count { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; margin-left: 6px; border-radius: 999px; background: #ffffff14; font-size: .9rem; vertical-align: middle; }
+.order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; margin-top: 6px; }
+.order-grid--closed { margin-top: 16px; }
+.order-none { margin: 0; }
+.order-card { height: 100%; display: grid; align-content: start; gap: 8px; padding: 16px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.order-card.is-placed { border-color: #31ff4866; }
+.order-card.is-cancelled, .order-card.is-picked_up { opacity: .75; }
+.order-card header { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.order-card h3 { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.15rem; letter-spacing: 0; }
+.order-card p { margin: 0; }
+.order-card__time { font-size: .85rem; }
+.order-overdue { color: var(--warn); }
+.order-card__items { margin: 4px 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.order-card__items code { color: var(--muted); }
+.order-card__notes { padding: 8px 10px; border-radius: 10px; background: #ffffff0a; font-style: italic; }
+.order-card__total { font-weight: 700; }
+.order-card__total small { color: var(--muted); font-weight: 400; }
+.order-badge { padding: 4px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #ffffff14; white-space: nowrap; }
+.order-badge.is-ok { background: #31ff4826; color: #9dffaa; }
+.order-badge.is-warn { background: #ffc54226; color: #ffd772; }
+.order-badge.is-alert { background: #ff5a5a33; color: #ffb3b3; }
+.order-handover { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--green); background: #31ff480a; }
+.order-handover .admin-check { margin: 0; }
+.order-new { animation: order-arrived 2s ease-out 3; border-radius: 16px; }
+@keyframes order-arrived { 0% { box-shadow: 0 0 0 0 #31ff48aa; } 100% { box-shadow: 0 0 0 14px #31ff4800; } }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CartDrawer from "./CartDrawer";
 import { LOW_STOCK_THRESHOLD, catalogCategories, type CatalogProduct } from "./catalog-data";
 import { changeQuantity } from "./cart";
+import { readStoredCart, writeStoredCart, type Cart } from "./cart-storage";
 import { imageSrc } from "./image-src";
 import { sortProducts, type ProductSort } from "./product-sort";
 import { matchesSearch, searchWords } from "./product-search";
@@ -24,11 +25,24 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
   const [sort, setSort] = useState<ProductSort>("featured");
-  // shortcut: page-session cart only, add persistence when checkout is defined.
-  const [cart, setCart] = useState<Record<string, number>>({});
+  const [cart, setCart] = useState<Cart>({});
+  const [cartLoaded, setCartLoaded] = useState(false);
   const brands = useMemo(() => [...new Set(products.flatMap(({ brand }) => brand ? [brand] : []))].sort(), [products]);
   const stockById = useMemo(() => new Map(products.map(({ id, stock }) => [id, stock ?? Infinity])), [products]);
   const drawerRef = useRef<HTMLDialogElement>(null);
+
+  // The cart lives in the browser. Load it after hydration (the server can't see it),
+  // dropping products that are no longer listed, then save every change.
+  useEffect(() => {
+    const listed = new Set(products.map((product) => product.id));
+    const stored = readStoredCart();
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCart(Object.fromEntries(Object.entries(stored).filter(([sku]) => listed.has(sku))));
+    setCartLoaded(true);
+  }, [products]);
+  useEffect(() => {
+    if (cartLoaded) writeStoredCart(cart);
+  }, [cart, cartLoaded]);
   const itemCount = Object.values(cart).reduce((total, quantity) => total + quantity, 0);
   const updateCart = (id: string, delta: number) => setCart((current) => changeQuantity(current, id, delta, stockById.get(id) ?? 0));
   const selectedCategory = catalogCategories.find((category) => category.id === activeCategory);
@@ -147,11 +161,11 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
                   <button
                     className="button button--primary shop-add"
                     type="button"
-                    disabled={soldOut || atLimit}
+                    disabled={soldOut || atLimit || product.priceCents == null}
                     onClick={() => { updateCart(product.id, 1); drawerRef.current?.showModal(); }}
                     aria-label={soldOut ? `${product.name} is sold out` : `Add ${product.name} to cart`}
                   >
-                    {soldOut ? "Sold out" : atLimit ? "All in your cart" : "Add to cart"}
+                    {soldOut ? "Sold out" : product.priceCents == null ? "Call to order" : atLimit ? "All in your cart" : "Add to cart"}
                   </button>
                 </div>
               </article>

@@ -55,3 +55,61 @@ export const inventorySyncs = sqliteTable("inventory_syncs", {
 export type ProductRow = typeof products.$inferSelect;
 export type NewProductRow = typeof products.$inferInsert;
 export type InventorySyncRow = typeof inventorySyncs.$inferSelect;
+
+/**
+ * Online orders, collected in store. Items stay reserved (counted against
+ * stock) while an order is open: pending_payment, placed or ready.
+ */
+export const ORDER_STATUSES = ["pending_payment", "placed", "ready", "picked_up", "cancelled"] as const;
+export const OPEN_ORDER_STATUSES = ["pending_payment", "placed", "ready"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    /** Short code customers and staff read out, like "HS-7K3D9Q". */
+    number: text("number").notNull().unique(),
+    /** Unguessable token in the customer's order link. */
+    token: text("token").notNull().unique(),
+    status: text("status", { enum: ORDER_STATUSES }).notNull(),
+    paymentMethod: text("payment_method", { enum: ["card", "pickup"] }).notNull(),
+    paymentStatus: text("payment_status", { enum: ["unpaid", "paid", "refund_due", "refunded"] }).notNull().default("unpaid"),
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    customerEmail: text("customer_email"),
+    notes: text("notes"),
+    subtotalCents: integer("subtotal_cents").notNull(),
+    taxCents: integer("tax_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    /** Authorize.net transaction ID once paid. */
+    transactionId: text("transaction_id"),
+    /** When an unpaid card order is released, as "YYYY-MM-DD HH:MM:SS" UTC. */
+    expiresAt: text("expires_at"),
+    cancelReason: text("cancel_reason"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    paidAt: text("paid_at"),
+    readyAt: text("ready_at"),
+    pickedUpAt: text("picked_up_at"),
+    cancelledAt: text("cancelled_at"),
+  },
+  (table) => [index("orders_status_idx").on(table.status, table.createdAt)],
+);
+
+export const orderItems = sqliteTable(
+  "order_items",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    orderId: integer("order_id").notNull().references(() => orders.id),
+    sku: text("sku").notNull().references(() => products.sku),
+    /** Name and price as they were when ordered. */
+    name: text("name").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    quantity: integer("quantity").notNull(),
+  },
+  (table) => [index("order_items_order_idx").on(table.orderId), index("order_items_sku_idx").on(table.sku)],
+);
+
+export type OrderRow = typeof orders.$inferSelect;
+export type OrderItemRow = typeof orderItems.$inferSelect;

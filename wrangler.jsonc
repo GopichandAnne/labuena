@@ -9,6 +9,19 @@
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  "vars": {
+    // Sales tax added at checkout, in basis points: 825 = 8.25% (Austin, TX).
+    // Confirm the rate for your products with your accountant.
+    "SALES_TAX_BPS": "825",
+    // Offer "pay at pickup" at checkout. Set to "false" to require card payment.
+    "PAY_AT_PICKUP": "true",
+    // "sandbox" for testing, "production" for real charges. Card payments
+    // turn on once the AUTHNET_API_LOGIN_ID and AUTHNET_TRANSACTION_KEY
+    // secrets are set (see README).
+    "AUTHNET_ENVIRONMENT": "sandbox"
+  },
+  // Every 10 minutes: confirm late card payments and release unpaid holds.
+  "triggers": { "crons": ["*/10 * * * *"] },
   "d1_databases": [
     {
       // Products, stock levels and the inventory sync history.
@@ -31,6 +44,12 @@
       "name": "LOGIN_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      // Stops one visitor from tying up stock with lots of orders.
+      "name": "ORDER_LIMITER",
+      "namespace_id": "1002",
+      "simple": { "limit": 5, "period": 60 }
     }
   ]
 }
