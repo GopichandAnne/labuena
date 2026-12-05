@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import type { TwilioConfig } from "./twilio.ts";
 import type { ShopInfo } from "./messages.ts";
+import type { EmailConfig } from "./email.ts";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
@@ -26,4 +27,16 @@ export function shopInfo(): ShopInfo {
     phone: "(512) 568-7868",
     siteUrl: /^https:\/\//.test(siteUrl) ? siteUrl : null,
   };
+}
+
+/**
+ * Email receipts turn on once the RESEND_API_KEY secret and the EMAIL_FROM var
+ * (a sender on a domain verified in Resend) are set.
+ */
+export function emailConfig(): EmailConfig | null {
+  const vars = env as unknown as Record<string, unknown>;
+  const apiKey = text(vars.RESEND_API_KEY);
+  const from = text(vars.EMAIL_FROM);
+  if (!apiKey || !from) return null;
+  return { apiKey, from, replyTo: text(vars.EMAIL_REPLY_TO) || undefined };
 }

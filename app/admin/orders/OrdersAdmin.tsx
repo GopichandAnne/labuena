@@ -6,17 +6,19 @@ import type { NotificationRow, OrderItemRow, OrderRow } from "../../../backend/d
 type Order = OrderRow & { items: OrderItemRow[]; texts: NotificationRow[] };
 
 const TEXT_LABELS: Record<NotificationRow["kind"], string> = { placed: "Received", ready: "Ready", cancelled: "Cancelled" };
+const CHANNEL_LABELS: Record<NotificationRow["channel"], string> = { sms: "Text", email: "Email" };
 const TEXT_STATUS: Record<NotificationRow["status"], string> = { pending: "sending…", sent: "sent ✓", failed: "failed, retrying", opted_out: "not sent: replied STOP" };
 
 function TextStatus({ order }: { order: Order }) {
-  if (!order.smsOptIn) return <p className="admin-muted order-texts">No texts (customer didn’t opt in)</p>;
-  if (order.texts.length === 0) return <p className="admin-muted order-texts">Texts on · none sent yet</p>;
+  if (order.texts.length === 0) {
+    return <p className="admin-muted order-texts">{order.smsOptIn || order.customerEmail ? "No messages sent yet" : "No texts or emails (none requested)"}</p>;
+  }
   return (
     <p className="order-texts">
-      Texts:{" "}
+      Messages:{" "}
       {order.texts.map((text) => (
-        <span key={text.id} className={`order-text is-${text.status}`} title={text.error ?? text.body}>
-          {TEXT_LABELS[text.kind]}: {text.status === "failed" && text.attempts >= 3 ? "failed" : TEXT_STATUS[text.status]}
+        <span key={text.id} className={`order-text is-${text.status}`} title={text.error ?? (text.channel === "sms" ? text.body : text.recipient)}>
+          {CHANNEL_LABELS[text.channel]} · {TEXT_LABELS[text.kind]}: {text.status === "failed" && text.attempts >= 3 ? "failed" : TEXT_STATUS[text.status]}
         </span>
       ))}
     </p>

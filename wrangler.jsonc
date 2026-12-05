@@ -26,7 +26,12 @@
     // are set and one of these is filled in: the Messaging Service SID
     // (MG..., from your 10DLC or toll-free registration) or the sending number.
     "TWILIO_MESSAGING_SERVICE_SID": "",
-    "TWILIO_FROM": ""
+    "TWILIO_FROM": "",
+    // Email receipts go out once the RESEND_API_KEY secret is set and this is a
+    // sender on a domain verified in Resend, e.g. "# Smoke Shop <orders@yourshop.com>".
+    "EMAIL_FROM": "",
+    // Optional address customers' replies go to, e.g. the shop's inbox.
+    "EMAIL_REPLY_TO": ""
   },
   // Every 10 minutes: confirm late card payments, release unpaid holds and retry failed texts.
   "triggers": { "crons": ["*/10 * * * *"] },

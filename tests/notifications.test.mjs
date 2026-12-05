@@ -146,3 +146,98 @@ test("nothing is sent when Twilio isn't configured", async () => {
   await notifyOrder(db, order.id, "placed", { twilio: null, shop });
   assert.deepEqual(await texts(db), []);
 });
+
+import { sendEmail } from "../backend/notifications/email.ts";
+import { escapeHtml, orderEmail } from "../backend/notifications/receipts.ts";
+
+const emailConfig = { apiKey: "re_test", from: "# Smoke Shop <orders@shop.test>", replyTo: "hello@shop.test" };
+
+/** Fake Resend + Twilio: records each request by service. */
+function fakeProviders(...emailResponses) {
+  const emails = [];
+  const texts = [];
+  const fetcher = async (url, init) => {
+    if (String(url).startsWith("https://api.resend.com/")) {
+      emails.push({ auth: init.headers.authorization, body: JSON.parse(init.body) });
+      const next = emailResponses.shift() ?? { status: 200, body: { id: `em_${emails.length}` } };
+      return new Response(JSON.stringify(next.body), { status: next.status });
+    }
+    texts.push(Object.fromEntries(new URLSearchParams(init.body)));
+    return new Response(JSON.stringify({ sid: `SM${texts.length}` }), { status: 201 });
+  };
+  return { emails, texts, notifier: { twilio, email: emailConfig, shop, fetcher } };
+}
+
+const receiptOrder = {
+  number: "HS-7K3D9Q", token: "tok", customerName: "Sam <b>Rivera</b>", paymentMethod: "card", paymentStatus: "paid",
+  subtotalCents: 4998, taxCents: 412, totalCents: 5410, transactionId: "60123", createdAt: "2026-12-05 23:20:00",
+  items: [{ name: "Geek Bar Pulse · Miami Mint", quantity: 2, unitPriceCents: 2499 }],
+};
+
+test("receipt emails itemize the order, escape customer text, and differ for paid and pay-at-pickup", () => {
+  const paid = orderEmail("placed", receiptOrder, shop);
+  assert.equal(paid.subject, "Receipt for order HS-7K3D9Q");
+  assert.match(paid.text, /2 × Geek Bar Pulse · Miami Mint — \$49\.98/);
+  assert.match(paid.text, /Sales tax: \$4\.12\nTotal: \$54\.10\nPaid \$54\.10 by card \(transaction 60123\)\./);
+  assert.match(paid.text, /Dec 5, 2026, 5:20 PM/, "shown in Austin time");
+  assert.match(paid.html, /Hi Sam,/);
+  assert.match(paid.html, /href="https:\/\/shop\.test\/orders\/tok"/);
+  assert.doesNotMatch(paid.html, /<b>Rivera/);
+
+  const pickup = orderEmail("placed", { ...receiptOrder, paymentMethod: "pickup", paymentStatus: "unpaid", transactionId: null }, shop);
+  assert.equal(pickup.subject, "Order HS-7K3D9Q confirmed");
+  assert.match(pickup.text, /Pay \$54\.10 at pickup, cash or card\./);
+
+  const cancelled = orderEmail("cancelled", { ...receiptOrder, paymentStatus: "refund_due" }, shop);
+  assert.match(cancelled.text, /was cancelled\. Your card payment of \$54\.10 will be refunded/);
+  assert.equal(escapeHtml(`<a href="x">&'`), "&lt;a href=&quot;x&quot;&gt;&amp;&#39;");
+});
+
+test("the Resend request carries the key, sender, reply-to and both bodies", async () => {
+  const fake = fakeProviders();
+  const result = await sendEmail(emailConfig, "sam@example.com", { subject: "S", html: "<p>H</p>", text: "T" }, fake.notifier.fetcher);
+  assert.deepEqual(result, { ok: true, providerId: "em_1" });
+  assert.equal(fake.emails[0].auth, "Bearer re_test");
+  assert.deepEqual(fake.emails[0].body, { from: emailConfig.from, to: ["sam@example.com"], subject: "S", html: "<p>H</p>", text: "T", reply_to: "hello@shop.test" });
+
+  const invalid = fakeProviders({ status: 422, body: { name: "validation_error", message: "Invalid `to` field." } });
+  const failed = await sendEmail(emailConfig, "nope", { subject: "S", html: "H", text: "T" }, invalid.notifier.fetcher);
+  assert.deepEqual([failed.ok, failed.retryable], [false, false]);
+});
+
+test("customers with an email get a receipt (no opt-in needed) and a cancellation notice, but no 'ready' email", async () => {
+  const d1 = await TestD1.create();
+  d1.db.exec("INSERT INTO products (sku, name, category_id, price_cents, stock, status) VALUES ('MINT', 'Geek Bar Mint', 'vapes', 2499, 5, 'active')");
+  const db = drizzle(d1, { schema });
+  const cart = priceCart([{ sku: "MINT", quantity: 1 }], await loadOrderableProducts(db, ["MINT"]), 825);
+  const order = await createOrder(db, {
+    cart, customer: { name: "Jo Park", phone: "(737) 555-0188", email: "jo@example.com", notes: null, smsOptIn: false }, paymentMethod: "pickup", expiresAt: null,
+  });
+  const fake = fakeProviders();
+
+  await notifyOrder(db, order.id, "placed", fake.notifier);
+  assert.equal(fake.emails.length, 1);
+  assert.equal(fake.texts.length, 0, "no texts without opt-in");
+  assert.equal(fake.emails[0].body.to[0], "jo@example.com");
+  assert.match(fake.emails[0].body.text, /1 × Geek Bar Mint — \$24\.99/);
+
+  await applyStaffAction(db, order.id, "ready");
+  await notifyOrder(db, order.id, "ready", fake.notifier);
+  assert.equal(fake.emails.length, 1);
+
+  await applyStaffAction(db, order.id, "cancel");
+  await notifyOrder(db, order.id, "cancelled", fake.notifier);
+  assert.equal(fake.emails.length, 2);
+  assert.match(fake.emails[1].body.subject, /was cancelled/);
+  assert.deepEqual((await texts(db)).map(({ channel, kind, status }) => [channel, kind, status]), [["email", "placed", "sent"], ["email", "cancelled", "sent"]]);
+});
+
+test("a failed receipt is retried with the same content", async () => {
+  const { db, order } = await shopWithOrder({ smsOptIn: false });
+  await db.update(schema.orders).set({ customerEmail: "sam@example.com" });
+  const flaky = fakeProviders({ status: 500, body: { message: "oops" } });
+  await notifyOrder(db, order.id, "placed", flaky.notifier);
+  assert.equal((await texts(db))[0].status, "failed");
+  assert.equal(await retryNotifications(db, flaky.notifier), 1);
+  assert.deepEqual(flaky.emails[0].body, flaky.emails[1].body);
+});

@@ -15,3 +15,6 @@ AUTHNET_SIGNATURE_KEY=
 # (in wrangler.jsonc, or here for local testing).
 TWILIO_ACCOUNT_SID=
 TWILIO_AUTH_TOKEN=
+
+# Resend, for email receipts (resend.com → API Keys). Also set EMAIL_FROM.
+RESEND_API_KEY=

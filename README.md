@@ -185,6 +185,36 @@ To turn texts on:
    `+15125550000`), and set `SITE_URL` to the site's address so texts link to
    the order. Then `npm run db:migrate:remote` and `npm run deploy`.
 
+### Email receipts
+
+Customers who enter an email at checkout get:
+
+- **a receipt or confirmation** when the order is placed: itemized with tax and
+  total, marked "Paid by card" with the transaction number or "Pay at pickup",
+  with the pickup address, the photo ID reminder and a link to the order page;
+- **a cancellation notice** if the shop cancels, saying a card payment will be
+  refunded.
+
+There's no "ready" email; that's what the text is for. Emails use the same
+send-once, retry and status display as texts (*Messages* on each order card in
+`/admin/orders`). Receipts are transactional, so giving an email is all the
+consent they need.
+
+To turn them on, create a [Resend](https://resend.com) account and verify the
+shop's domain (add the DNS records it shows). Before you rely on it, check that
+your email provider's acceptable-use policy allows a tobacco and vape retailer
+to send order receipts. Then:
+
+```sh
+npx wrangler secret put RESEND_API_KEY
+```
+
+and set `EMAIL_FROM` (like `# Smoke Shop <orders@yourshop.com>`), plus
+optionally `EMAIL_REPLY_TO` and `SITE_URL`, in `wrangler.jsonc`. Run
+`npm run db:migrate:remote` and `npm run deploy`. If Authorize.net is also set to
+email its own receipts, customers who pay by card get both; you can turn
+Authorize.net's off under *Account → Settings → Email Receipts*.
+
 ## Run locally
 
 Use Node.js 22.13 or later. Check out the project in a folder without `#` in its
@@ -221,6 +251,8 @@ npx wrangler secret put ADMIN_PASSWORD  # at least 12 characters
 # Order texts (optional; see "Text messages")
 npx wrangler secret put TWILIO_ACCOUNT_SID
 npx wrangler secret put TWILIO_AUTH_TOKEN
+# Email receipts (optional; see "Email receipts")
+npx wrangler secret put RESEND_API_KEY
 # Card payments (optional; see "Setting up Authorize.net")
 npx wrangler secret put AUTHNET_API_LOGIN_ID
 npx wrangler secret put AUTHNET_TRANSACTION_KEY
@@ -250,7 +282,7 @@ need more. Spreadsheets are read in the browser to keep server work small.
 | `backend/media/` | Photo upload, validation and serving from R2 at `/media/…`. |
 | `backend/orders/` | Cart pricing and tax, customer details, order storage, stock reservation and staff actions. |
 | `backend/payments/` | Authorize.net client (hosted payment page, transaction checks, webhook signatures) and the payment service. |
-| `backend/notifications/` | Order text messages: wording, Twilio client, sending once, retries. |
+| `backend/notifications/` | Order texts and emails: wording, receipt template, Twilio and Resend clients, sending once, retries. |
 | `backend/auth/` | Admin password check and signed session cookie. |
 | `backend/worker/` | Cloudflare Worker entry point. |
 | `tests/` | Node test runner suites; `tests/support/` has the in-memory D1 and R2 used by them. |

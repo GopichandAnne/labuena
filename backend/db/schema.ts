@@ -116,9 +116,12 @@ export const orderItems = sqliteTable(
 export const NOTIFICATION_KINDS = ["placed", "ready", "cancelled"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
+export const NOTIFICATION_CHANNELS = ["sms", "email"] as const;
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+
 /**
- * Text messages about orders. One row per order and kind, so a message is
- * never sent twice; failed sends are retried by the scheduled job.
+ * Texts and emails about orders. One row per order, kind and channel, so a
+ * message is never sent twice; failed sends are retried by the scheduled job.
  */
 export const notifications = sqliteTable(
   "notifications",
@@ -126,7 +129,10 @@ export const notifications = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     orderId: integer("order_id").notNull().references(() => orders.id),
     kind: text("kind", { enum: NOTIFICATION_KINDS }).notNull(),
-    toPhone: text("to_phone").notNull(),
+    channel: text("channel", { enum: NOTIFICATION_CHANNELS }).notNull().default("sms"),
+    /** Phone number (E.164) for texts, address for emails. The column name predates emails. */
+    recipient: text("to_phone").notNull(),
+    /** The text message, or for emails a JSON object with subject, html and text. */
     body: text("body").notNull(),
     /** pending: not sent yet; failed: will be retried; opted_out: the customer replied STOP. */
     status: text("status", { enum: ["pending", "sent", "failed", "opted_out"] }).notNull().default("pending"),
@@ -136,7 +142,10 @@ export const notifications = sqliteTable(
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     sentAt: text("sent_at"),
   },
-  (table) => [uniqueIndex("notifications_order_kind_unique").on(table.orderId, table.kind), index("notifications_status_idx").on(table.status)],
+  (table) => [
+    uniqueIndex("notifications_order_kind_channel_unique").on(table.orderId, table.kind, table.channel),
+    index("notifications_status_idx").on(table.status),
+  ],
 );
 
 export type NotificationRow = typeof notifications.$inferSelect;

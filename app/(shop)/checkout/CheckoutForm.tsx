@@ -184,7 +184,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
           {fieldErrors.phone && <small className="checkout-field-error">{fieldErrors.phone}</small>}
         </label>
         <label>
-          Email <span className="checkout-optional">optional, for your receipt</span>
+          Email <span className="checkout-optional">optional, we’ll email your receipt</span>
           <input name="email" type="email" autoComplete="email" maxLength={120} aria-invalid={!!fieldErrors.email} />
           {fieldErrors.email && <small className="checkout-field-error">{fieldErrors.email}</small>}
         </label>
