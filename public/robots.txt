@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /api/
+Disallow: /checkout
+Disallow: /orders/
+
+Sitemap: https://labuena.annen315.workers.dev/sitemap.xml
