@@ -41,7 +41,7 @@
       // Products, stock levels and the inventory sync history.
       "binding": "DB",
       "database_name": "labuena",
-      "database_id": "00000000-0000-4000-8000-000000000000",
+      "database_id": "ee443bdf-6a96-4793-98cc-c29c8c07cac9",
       "migrations_dir": "backend/drizzle"
     }
   ],
