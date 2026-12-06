@@ -50,6 +50,8 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
   const updateCart = (id: string, delta: number) => setCart((current) => changeQuantity(current, id, delta, stockById.get(id) ?? 0));
   const selectedCategory = catalogCategories.find((category) => category.id === activeCategory);
   const hasProducts = products.length > 0;
+  // Only departments with something listed (all of them before products are loaded).
+  const shownCategories = hasProducts ? catalogCategories.filter((category) => products.some((product) => product.categoryId === category.id)) : catalogCategories.filter((category) => category.includes.length > 0);
 
   const visibleProducts = useMemo(() => {
     const terms = searchWords(query);
@@ -86,7 +88,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
         <label>Category <select value={activeCategory} onChange={(event) => setActiveCategory(event.target.value)}>
           <option value="all">All categories</option>
           {products.some((product) => product.deals?.length) && <option value="deals">Deals</option>}
-          {catalogCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          {shownCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>
         <label>Brand <select value={brand} onChange={(event) => setBrand(event.target.value)}>
           <option value="">All brands</option>
@@ -118,7 +120,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
       )}
 
       <div className="shop-categories" role="group" aria-label="Browse by category">
-        {catalogCategories.map((category) => (
+        {shownCategories.map((category) => (
           <button key={category.id} type="button" aria-pressed={activeCategory === category.id}
             onClick={() => setActiveCategory(activeCategory === category.id ? "all" : category.id)}>
             {category.image && <img src={`${basePath}${category.image}`} alt="" />}
@@ -202,7 +204,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
         </div>
       ) : !hasProducts ? (
         <div className="shop-departments">
-          {(selectedCategory ? [selectedCategory] : catalogCategories).map((category) => (
+          {(selectedCategory ? [selectedCategory] : shownCategories).map((category) => (
             <article key={category.id}>
               <h3>{category.name}</h3>
               <ul>{category.includes.map((item) => <li key={item}>{item}</li>)}</ul>

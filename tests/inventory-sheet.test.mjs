@@ -8,7 +8,7 @@ test("reads a well-formed sheet into typed rows", () => {
   const { rows, issues, ignoredColumns } = parseInventorySheet([
     header,
     ["GB-1", "Geek Bar Pulse · Mint", "Vapes", "Geek Bar", 24.99, 12, "Active", "mint.jpg", "Disposable", "mint, menthol, Mint"],
-    [10045, "Bobalu Maduro", "cigars", null, "$1,299.50", "3", "", "", null, ""],
+    [10045, "Bobalu Maduro", "premium cigars", null, "$1,299.50", "3", "", "", null, ""],
   ]);
   assert.deepEqual(issues, []);
   assert.deepEqual(ignoredColumns, []);

@@ -30,7 +30,7 @@ async function setUp({ products = true } = {}) {
     const { rows } = parseInventorySheet([
       ["SKU", "Name", "Category", "Brand", "Price", "Stock", "Image"],
       ["GB-1", "Geek Bar Pulse · Miami Mint", "Accessories", "Geek Bar", 24.99, 2, "https://cdn.example.com/mint.jpg"],
-      ["CIG-1", "Bobalu Sun Grown", "Cigars", "Bobalu", 7.95, 0, "bobalu-sun-grown-cigar.webp"],
+      ["CIG-1", "Bobalu Sun Grown", "Premium cigars", "Bobalu", 7.95, 0, "bobalu-sun-grown-cigar.webp"],
       ["HID-1", "Hidden thing", "Vapes", null, 1, 1, null],
     ]);
     rows[2].status = "hidden";
