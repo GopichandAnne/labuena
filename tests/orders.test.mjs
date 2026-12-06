@@ -82,12 +82,12 @@ test("placing an order reserves stock until it's picked up or cancelled", async 
   // Pickup needs an ID check, then takes the units off stock for good.
   await assert.rejects(applyStaffAction(db, first.id, "picked_up"), TransitionError);
   await applyStaffAction(db, first.id, "ready");
-  const done = await applyStaffAction(db, first.id, "picked_up", { idChecked: true });
+  const done = await applyStaffAction(db, first.id, "picked_up", { handover: { idType: "drivers_license", ageConfirmed: true, nameMatches: true, checkedBy: "Test Staff", signerName: null, signatureKey: null, at: "2026-12-06T00:00:00Z" } });
   assert.equal(done.status, "picked_up");
   assert.equal(done.paymentStatus, "paid");
   assert.equal(await stockOf(db, "MINT"), 1);
   assert.equal(d1.db.prepare("SELECT stock FROM products WHERE sku = 'MINT'").get().stock, 1); // on hand: 3 - 2 picked up
-  await assert.rejects(applyStaffAction(db, first.id, "picked_up", { idChecked: true }), /picked up/);
+  await assert.rejects(applyStaffAction(db, first.id, "picked_up", { handover: { idType: "drivers_license", ageConfirmed: true, nameMatches: true, checkedBy: "Test Staff", signerName: null, signatureKey: null, at: "2026-12-06T00:00:00Z" } }), /picked up/);
 
   // Cancelling releases the reservation.
   const second = await order(db, [{ sku: "MINT", quantity: 1 }]);

@@ -7,6 +7,7 @@ import { cartItems, readStoredCart, writeStoredCart, type Cart } from "../catalo
 import { imageSrc } from "../catalog/image-src";
 import { goToHostedPayment } from "../hosted-payment";
 import { SHOP_ADDRESS } from "../ShopChrome";
+import { TexasVapeNotice } from "../NicotineWarning";
 
 type PaymentMethod = "card" | "pickup";
 type Fulfillment = "pickup" | "delivery";
@@ -19,7 +20,7 @@ type DeliveryInfo = {
   note: string;
   categories: string[];
 };
-type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean; delivery: DeliveryInfo };
+type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean; delivery: DeliveryInfo; hasVapes: boolean };
 type Address = { line1: string; line2: string; city: string; zip: string };
 type AddressCheck = { state: "idle" | "checking" | "ok" | "error"; message: string };
 
@@ -342,6 +343,8 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
             </span>
           </label>
         )}
+
+        {quote.hasVapes && <TexasVapeNotice />}
 
         <label className="checkout-age">
           <input type="checkbox" name="ageConfirmed" required aria-invalid={!!fieldErrors.ageConfirmed} />

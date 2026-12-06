@@ -104,3 +104,10 @@ html:has(.shop-cart[open]) { overflow: hidden; }
 .shop-deals li b { color: var(--white); margin-right: 4px; }
 .shop-deals button { margin-left: auto; color: var(--green); text-decoration: underline; cursor: pointer; }
 .cart-deals-note { color: #9dffaa !important; }
+
+/* 21 CFR 1143.3: black bold Helvetica/Arial on white, 12pt+, bordered in the text color. */
+.nicotine-warning { margin: 0 0 16px; padding: 12px 14px; background: #fff; color: #000; border: 3mm solid #000; font-family: Helvetica, Arial, sans-serif; font-weight: 700; font-size: 16px; line-height: 1.3; text-align: center; }
+.nicotine-warning--compact { margin: 0; border-width: 3mm; border-radius: 0; font-size: 16px; }
+.catalog-product > .nicotine-warning--compact { border-radius: 16px 16px 0 0; }
+.texas-vape-notice { margin: 6px 0 0; color: #cfcdd3; font-size: .75rem; line-height: 1.4; }
+.checkout-form .texas-vape-notice { padding: 12px 14px; border-radius: 12px; border: 1px solid #ffffff30; font-size: .85rem; }

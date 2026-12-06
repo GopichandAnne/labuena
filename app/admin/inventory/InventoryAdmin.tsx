@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { catalogCategories } from "../../(shop)/catalog/catalog-data.ts";
+import { REGULATED_LABELS, type Regulated } from "../../../backend/compliance/rules.ts";
 import type { FieldChange, ProductRecord } from "../../../backend/inventory/plan.ts";
 import type { SyncPreview } from "../../../backend/inventory/service.ts";
 import type { Cell, InventoryIssue } from "../../../backend/inventory/sheet.ts";
@@ -40,6 +41,9 @@ const fieldLabels: Record<FieldChange["field"], string> = {
   imageRef: "Image",
   image: "Photo",
   tags: "Tags",
+  regulated: "Type",
+  fdaAuthorized: "FDA authorized",
+  madeIn: "Made in",
 };
 
 class ApiError extends Error {}
@@ -62,6 +66,8 @@ function formatValue(field: FieldChange["field"], value: unknown): string {
   if (field === "priceCents") return money.format(Number(value) / 100);
   if (field === "categoryId") return categoryNames.get(String(value)) ?? String(value);
   if (field === "status") return value === "hidden" ? "Hidden" : "Active";
+  if (field === "regulated") return REGULATED_LABELS[value as Regulated] ?? String(value);
+  if (field === "fdaAuthorized") return value ? "Yes" : "No";
   if (field === "image") return String(value).split("/").pop() ?? String(value);
   if (Array.isArray(value)) return value.join(", ");
   return String(value);

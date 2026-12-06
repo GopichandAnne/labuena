@@ -29,7 +29,7 @@ async function setUp({ products = true } = {}) {
     const db = drizzle(d1, { schema });
     const { rows } = parseInventorySheet([
       ["SKU", "Name", "Category", "Brand", "Price", "Stock", "Image"],
-      ["GB-1", "Geek Bar Pulse · Miami Mint", "Vapes", "Geek Bar", 24.99, 2, "https://cdn.example.com/mint.jpg"],
+      ["GB-1", "Geek Bar Pulse · Miami Mint", "Accessories", "Geek Bar", 24.99, 2, "https://cdn.example.com/mint.jpg"],
       ["CIG-1", "Bobalu Sun Grown", "Cigars", "Bobalu", 7.95, 0, "bobalu-sun-grown-cigar.webp"],
       ["HID-1", "Hidden thing", "Vapes", null, 1, 1, null],
     ]);
@@ -212,32 +212,37 @@ test("shop pages are behind the 21+ gate until the visitor confirms", async () =
   await setUp();
   for (const path of ["/", "/catalog"]) {
     const html = await render(path, { cookie: "" });
-    assert.match(html, /Are you 21 or older\?/, path);
+    assert.match(html, /You must be 21 or older/, path);
     assert.match(html, /<div class="age-gated" inert="">/, path);
-    assert.doesNotMatch(await render(path), /Are you 21 or older/, path);
+    assert.doesNotMatch(await render(path), /You must be 21 or older/, path);
   }
   // The page is still there underneath, for search engines.
   assert.match(await render("/catalog", { cookie: "" }), /Geek Bar Pulse · Miami Mint/);
   // Admin and the restricted page are never gated.
-  assert.doesNotMatch(await render("/admin/login", { cookie: "" }), /Are you 21 or older/);
+  assert.doesNotMatch(await render("/admin/login", { cookie: "" }), /You must be 21 or older/);
   const restricted = await render("/age-restricted", { cookie: "" });
   assert.match(restricted, /Sorry, you must be 21 or older/);
-  assert.doesNotMatch(restricted, /Are you 21 or older/);
+  assert.doesNotMatch(restricted, /You must be 21 or older/);
 });
 
 test("answering the age gate", async () => {
   await setUp();
-  const answer = (answer, next) =>
-    fetchWorker("/api/age", { method: "POST", body: new URLSearchParams({ answer, next }) });
+  const answer = (born, next) => {
+    const [year, month, day] = born.split("-");
+    return fetchWorker("/api/age", { method: "POST", body: new URLSearchParams({ year, month, day, next }) });
+  };
 
-  const yes = await answer("yes", "/catalog?q=mint");
+  const yes = await answer("1990-04-12", "/catalog?q=mint");
   assert.equal(yes.status, 303);
   assert.equal(yes.headers.get("location"), `${ORIGIN}/catalog?q=mint`);
   assert.match(yes.headers.get("set-cookie"), /^age_ok=21; Path=\/; Max-Age=2592000; HttpOnly; SameSite=Lax$/);
 
-  assert.equal((await answer("yes", "https://evil.example/")).headers.get("location"), `${ORIGIN}/`);
+  assert.equal((await answer("1990-04-12", "https://evil.example/")).headers.get("location"), `${ORIGIN}/`);
+  // An impossible date goes back to the gate.
+  assert.equal((await answer("1990-02-30", "/catalog")).headers.get("location"), `${ORIGIN}/catalog?age=invalid`);
 
-  const no = await answer("no", "/catalog");
+  const teen = new Date();
+  const no = await answer(`${teen.getFullYear() - 19}-01-01`, "/catalog");
   assert.equal(no.headers.get("location"), `${ORIGIN}/age-restricted`);
   assert.equal(no.headers.get("set-cookie"), null);
 });
@@ -286,7 +291,7 @@ test("checkout: quote, place a pay-at-pickup order, view it, and staff hand it o
   const noId = await act({ action: "picked_up" });
   assert.equal(noId.status, 409);
   assert.match((await noId.json()).error, /photo ID/);
-  const done = await (await act({ action: "picked_up", idChecked: true })).json();
+  const done = await (await act({ action: "picked_up", handover: { idType: "drivers_license", ageConfirmed: true, nameMatches: true, checkedBy: "Sam (staff)" } })).json();
   assert.deepEqual([done.order.status, done.order.paymentStatus], ["picked_up", "paid"]);
   assert.equal((await act({ action: "ready" })).status, 409, "a picked-up order can't go back");
   assert.equal((await fetchWorker("/api/admin/orders")).status, 401);
@@ -294,7 +299,7 @@ test("checkout: quote, place a pay-at-pickup order, view it, and staff hand it o
 
 test("checkout pages are behind the age gate, and ordering is protected", async () => {
   await setUp();
-  assert.match(await render("/checkout", { cookie: "" }), /Are you 21 or older\?/);
+  assert.match(await render("/checkout", { cookie: "" }), /You must be 21 or older/);
   assert.match(await render("/checkout"), /Checkout/);
   assert.equal((await fetchWorker("/orders/not-a-real-token", { headers: { accept: "text/html", cookie: "age_ok=21" } })).status, 404);
 
@@ -402,7 +407,7 @@ test("delivery: settings turn it on, addresses are checked, and orders carry the
     assert.equal(quote.delivery.enabled, false);
     assert.equal(quote.cart.fulfillment, "pickup", "delivery is off until turned on");
 
-    const saved = await admin("/api/admin/settings", cookie, "POST", { section: "delivery", values: { enabled: true, radiusMiles: "5", fee: "4.99", freeOver: "", minimum: "10", categories: ["vapes"], note: "" } });
+    const saved = await admin("/api/admin/settings", cookie, "POST", { section: "delivery", values: { enabled: true, radiusMiles: "5", fee: "4.99", freeOver: "", minimum: "10", categories: ["daily-essentials"], note: "" } });
     assert.equal(saved.status, 200);
 
     quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 1 }], fulfillment: "delivery" }))).json();
@@ -472,7 +477,7 @@ test("emailed inventory reports from allowed senders are imported; others are re
   await run(stranger);
   assert.match(stranger.rejected(), /approved senders/);
 
-  const report = inventoryEmail({ from: "reports@pos.test", csv: "UPC,Description,Dept,Retail Price,QOH\nGB-1,Geek Bar Pulse · Miami Mint,Vapes,21.99,7\nNEW-9,Ashtray,Accessories,6,4\n" });
+  const report = inventoryEmail({ from: "reports@pos.test", csv: "UPC,Description,Dept,Retail Price,QOH\nGB-1,Geek Bar Pulse · Miami Mint,Accessories,21.99,7\nNEW-9,Ashtray,Accessories,6,4\n" });
   await run(report);
   assert.equal(report.rejected(), null);
   const html = await render("/catalog");

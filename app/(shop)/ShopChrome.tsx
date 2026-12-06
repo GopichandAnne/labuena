@@ -34,6 +34,11 @@ export function ShopFooter() {
       </div>
       <p>{SHOP_ADDRESS}</p>
       <p>For adults 21+ only.</p>
+      <nav className="footer-legal" aria-label="Legal">
+        <a href="/terms">Terms of sale</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/accessibility">Accessibility</a>
+      </nav>
     </footer>
   );
 }

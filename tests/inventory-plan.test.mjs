@@ -9,7 +9,8 @@ const library = buildImageLibrary(["catalog/miami-mint.webp", "catalog/gb-2.webp
 function product(overrides) {
   return {
     sku: "GB-1", name: "Mint", categoryId: "vapes", brand: null, description: null, priceCents: 2499, stock: 5,
-    status: "active", imageRef: null, image: null, tags: [], sortOrder: 0, ...overrides,
+    status: "active", imageRef: null, image: null, tags: [], sortOrder: 0,
+    regulated: "none", fdaAuthorized: null, madeIn: null, complianceNote: null, ...overrides,
   };
 }
 
@@ -17,6 +18,7 @@ function row(overrides) {
   const fields = product(overrides);
   delete fields.sortOrder;
   delete fields.image;
+  delete fields.complianceNote;
   return { row: 2, ...fields };
 }
 

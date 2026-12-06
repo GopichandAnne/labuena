@@ -945,3 +945,6 @@ a:focus-visible {
   .hero__smoke { display: none; }
   .category-rail > div { animation: none; }
 }
+
+.footer-legal { display: flex; flex-wrap: wrap; gap: 14px; }
+.footer-legal a { text-decoration: underline; text-underline-offset: 3px; color: var(--muted); }

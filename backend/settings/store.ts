@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { catalogCategories } from "../../app/(shop)/catalog/catalog-data.ts";
 import type { Database } from "../db/index.ts";
 import { settings } from "../db/schema.ts";
+import { DEFAULT_ONLINE_MODES, type OnlineMode, type OnlineModes } from "../compliance/rules.ts";
 
 export type DeliverySettings = {
   enabled: boolean;
@@ -28,7 +29,19 @@ export type ImportSettings = {
   maxHiddenPercent: number;
 };
 
-export type ShopSettings = { delivery: DeliverySettings; imports: ImportSettings };
+export type ComplianceSettings = {
+  /** Per product type: sell online, show but sell in store only, or don't show online. */
+  onlineModes: OnlineModes;
+  /**
+   * Commercial age/identity database used before accepting online vape orders
+   * (Texas HSC §161.453(c), PACT Act §376a(b)(4)). "none" until a vendor is integrated.
+   */
+  ageVerification: "none";
+  /** The HSC §161.456 delivery-seller statement has been filed with the Comptroller. */
+  deliverySellerStatementFiled: boolean;
+};
+
+export type ShopSettings = { delivery: DeliverySettings; imports: ImportSettings; compliance: ComplianceSettings };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
   delivery: {
@@ -46,6 +59,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
     shopLongitude: -97.694401,
   },
   imports: { allowedSenders: [], mode: "full", maxHiddenPercent: 20 },
+  compliance: { onlineModes: DEFAULT_ONLINE_MODES, ageVerification: "none", deliverySellerStatementFiled: false },
 };
 
 export async function getSettings(db: Database): Promise<ShopSettings> {
@@ -54,6 +68,11 @@ export async function getSettings(db: Database): Promise<ShopSettings> {
   return {
     delivery: { ...DEFAULT_SETTINGS.delivery, ...(stored.delivery ?? {}) },
     imports: { ...DEFAULT_SETTINGS.imports, ...(stored.imports ?? {}) },
+    compliance: {
+      ...DEFAULT_SETTINGS.compliance,
+      ...(stored.compliance ?? {}),
+      onlineModes: { ...DEFAULT_SETTINGS.compliance.onlineModes, ...(stored.compliance?.onlineModes ?? {}) },
+    },
   };
 }
 
@@ -119,4 +138,33 @@ export async function saveSetting<K extends keyof ShopSettings>(db: Database, ke
 
 export async function deleteSetting(db: Database, key: keyof ShopSettings): Promise<void> {
   await db.delete(settings).where(eq(settings.key, key));
+}
+
+const MODES: OnlineMode[] = ["sell", "in_store", "hidden"];
+
+/**
+ * Validates compliance settings. Vapes can only be sold online once an age/ID
+ * verification vendor is set up and the delivery-seller statement is filed.
+ */
+export function readComplianceSettings(body: unknown, current: ComplianceSettings): { value: ComplianceSettings | null; errors: SettingsErrors } {
+  const input = (body ?? {}) as Record<string, unknown>;
+  const modesInput = (input.onlineModes ?? {}) as Record<string, unknown>;
+  const errors: SettingsErrors = {};
+  const onlineModes = { ...current.onlineModes };
+  for (const type of Object.keys(onlineModes) as (keyof OnlineModes)[]) {
+    const mode = modesInput[type];
+    if (mode === undefined) continue;
+    if (!MODES.includes(mode as OnlineMode)) errors[type] = "Choose how this type is sold online.";
+    else onlineModes[type] = mode as OnlineMode;
+  }
+  const deliverySellerStatementFiled = input.deliverySellerStatementFiled === true;
+  if (onlineModes.ends === "sell") {
+    if (current.ageVerification === "none") {
+      errors.ends = "Online vape orders need a commercial age/ID verification service before the order is accepted (Texas HSC §161.453, PACT Act). Keep vapes in-store only until one is set up.";
+    } else if (!deliverySellerStatementFiled) {
+      errors.ends = "File the delivery-seller statement with the Comptroller (HSC §161.456) before selling vapes online.";
+    }
+  }
+  if (Object.keys(errors).length) return { value: null, errors };
+  return { value: { ...current, onlineModes, deliverySellerStatementFiled }, errors };
 }

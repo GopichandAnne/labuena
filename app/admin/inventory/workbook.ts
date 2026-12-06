@@ -74,6 +74,9 @@ export async function downloadInventoryWorkbook(products: ProductRecord[] | null
           case "image": return text(product.imageRef);
           case "description": return text(product.description);
           case "tags": return text(product.tags.join(", "));
+          case "regulated": return text({ ends: "Vape", tobacco: "Tobacco", hemp: "Hemp", kratom: "Kratom", none: "None" }[product.regulated]);
+          case "fdaAuthorized": return product.fdaAuthorized == null ? null : { value: product.fdaAuthorized ? "Yes" : "No" };
+          case "madeIn": return text(product.madeIn);
         }
       }),
     ),

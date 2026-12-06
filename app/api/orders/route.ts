@@ -53,6 +53,7 @@ export async function POST(request: Request) {
       code: typeof body.code === "string" ? body.code : null,
       fulfillment,
       delivery: settings.delivery,
+      compliance: settings.compliance,
     });
     if (cart.problems.length || cart.blockers.length || cart.lines.length === 0) {
       return Response.json({ error: cart.blockers[0] ?? "Some items in your cart changed. Review your cart and try again.", cart }, { status: 409 });

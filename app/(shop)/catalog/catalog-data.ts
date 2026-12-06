@@ -26,6 +26,12 @@ export type CatalogProduct = {
   deals?: string[];
   /** The single-unit price after a simple deal, when lower than priceCents. */
   salePriceCents?: number;
+  /** Regulated type (see backend/compliance/rules.ts). Omitted for unregulated products. */
+  regulated?: "ends" | "tobacco" | "hemp" | "kratom";
+  /** Listed, but sold only in the shop (not orderable online). */
+  inStoreOnly?: boolean;
+  /** Show the FDA nicotine warning with this listing. */
+  nicotineWarning?: boolean;
 };
 
 /** Up to this many units on hand shows "Only N left". */
