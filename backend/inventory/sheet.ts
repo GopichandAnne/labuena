@@ -1,5 +1,6 @@
 import { catalogCategories, findCategory } from "../../app/(shop)/catalog/catalog-data.ts";
 import { INVENTORY_COLUMNS, columnForHeader, headerKey, type InventoryField } from "./columns.ts";
+import { defaultRegulated, parseRegulated, type Regulated } from "../compliance/rules.ts";
 
 /** A spreadsheet cell as sent from the browser. Dates arrive as ISO strings. */
 export type Cell = string | number | boolean | null;
@@ -26,6 +27,9 @@ export type InventoryRow = {
   status: "active" | "hidden";
   imageRef: string | null;
   tags: string[];
+  regulated: Regulated;
+  fdaAuthorized: boolean | null;
+  madeIn: string | null;
 };
 
 export type ParsedSheet = {
@@ -251,6 +255,14 @@ export function parseInventorySheet(matrix: Cell[][], options: SheetOptions = {}
     const status = parseStatus(cell("status"));
     if (status.error) fail("Status", status.error);
 
+    const typeText = text(cell("regulated"));
+    const regulated = typeText ? parseRegulated(typeText) : null;
+    if (typeText && !regulated) fail("Type", `Type "${typeText}" should be Vape, Tobacco, Hemp, Kratom or None.`);
+    const fdaText = text(cell("fdaAuthorized")).toLowerCase();
+    const fdaAuthorized = !fdaText ? null : ["yes", "y", "true", "1", "authorized"].includes(fdaText) ? true : ["no", "n", "false", "0"].includes(fdaText) ? false : undefined;
+    if (fdaAuthorized === undefined) fail("FDA authorized", `"${text(cell("fdaAuthorized"))}" should be Yes or No.`);
+    const madeIn = text(cell("madeIn")).replace(/\s+/g, " ").slice(0, 60) || null;
+
     let description = text(cell("description")).replace(/\s+/g, " ") || null;
     if (description && description.length > MAX_DESCRIPTION) {
       warn("Description", `Description was cut to ${MAX_DESCRIPTION} characters.`);
@@ -276,6 +288,9 @@ export function parseInventorySheet(matrix: Cell[][], options: SheetOptions = {}
       status: status.status,
       imageRef: text(cell("image")) || null,
       tags: parseTags(cell("tags")),
+      regulated: regulated ?? defaultRegulated(category.id),
+      fdaAuthorized: fdaAuthorized ?? null,
+      madeIn,
     });
   });
 

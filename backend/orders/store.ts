@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../db/index.ts";
-import { OPEN_ORDER_STATUSES, orderDiscounts, orderItems, orders, products, type DeliveryAddress, type OrderItemRow, type OrderRow, type OrderStatus } from "../db/schema.ts";
+import { OPEN_ORDER_STATUSES, orderDiscounts, orderItems, orders, products, type DeliveryAddress, type Handover, type OrderItemRow, type OrderRow, type OrderStatus } from "../db/schema.ts";
 import type { OrderableProduct, PricedCart } from "./cart.ts";
 import { newOrderNumber, newOrderToken, sqlTimestamp } from "./codes.ts";
 import type { Customer } from "./customer.ts";
@@ -21,6 +21,7 @@ export async function loadOrderableProducts(db: Database, skus: string[]): Promi
     .select({
       sku: products.sku,
       categoryId: products.categoryId,
+      regulated: products.regulated,
       name: products.name,
       brand: products.brand,
       image: products.image,
@@ -88,6 +89,8 @@ export async function createOrder(db: Database, order: NewOrder): Promise<OrderR
               name: sql<string>`${line.name}`.as("name"),
               unitPriceCents: sql<number>`${line.unitPriceCents}`.as("unit_price_cents"),
               quantity: sql<number>`${line.quantity}`.as("quantity"),
+              brand: sql<string | null>`${line.brand}`.as("brand"),
+              regulated: sql<string>`${line.regulated}`.as("regulated"),
             })
             .from(orders)
             .where(eq(orders.number, number)),
@@ -147,6 +150,11 @@ export async function getOrderByToken(db: Database, token: string): Promise<Orde
   return row ? (await withItems(db, [row]))[0] : null;
 }
 
+export async function getOrderById(db: Database, id: number): Promise<OrderWithItems | null> {
+  const [row] = await db.select().from(orders).where(eq(orders.id, id));
+  return row ? (await withItems(db, [row]))[0] : null;
+}
+
 export async function getOrderByNumber(db: Database, number: string): Promise<OrderWithItems | null> {
   const [row] = await db.select().from(orders).where(eq(orders.number, number));
   return row ? (await withItems(db, [row]))[0] : null;
@@ -199,7 +207,7 @@ export async function applyStaffAction(
   db: Database,
   orderId: number,
   action: StaffAction,
-  options: { idChecked?: boolean; reason?: string } = {},
+  options: { handover?: Handover; reason?: string } = {},
 ): Promise<OrderRow> {
   let updated: { id: number }[] = [];
 
@@ -210,7 +218,7 @@ export async function applyStaffAction(
       .where(and(eq(orders.id, orderId), eq(orders.status, "placed")))
       .returning({ id: orders.id });
   } else if (action === "picked_up") {
-    if (!options.idChecked) throw new TransitionError("Check the customer's photo ID (21+) before handing over the order.");
+    if (!options.handover) throw new TransitionError("Check the customer's photo ID (21+) and record it before handing over the order.");
     // The items leave the shop: take them off stock. The EXISTS clause makes
     // this a no-op unless the order is still open, so it can't apply twice.
     const stillOpen = sql`EXISTS (SELECT 1 FROM orders WHERE id = ${orderId} AND status IN ('placed', 'ready'))`;
@@ -232,6 +240,7 @@ export async function applyStaffAction(
         .update(orders)
         .set({
           status: "picked_up",
+          handover: options.handover,
           // Pay-at-pickup orders are paid at the counter.
           paymentStatus: sql`CASE WHEN ${orders.paymentStatus} = 'unpaid' THEN 'paid' ELSE ${orders.paymentStatus} END`,
           pickedUpAt: now(),

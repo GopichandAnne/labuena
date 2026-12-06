@@ -3,6 +3,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { DepartmentMappingRow } from "../../../backend/db/schema.ts";
 import type { ShopSettings } from "../../../backend/settings/store.ts";
+import { REGULATED_LABELS, type OnlineMode } from "../../../backend/compliance/rules.ts";
+
+const MODE_LABELS: Record<OnlineMode, string> = {
+  sell: "Sell online (pickup and delivery)",
+  in_store: "Show online, sell in store only",
+  hidden: "Don't show online",
+};
+
+const TYPE_NOTES: Record<"ends" | "tobacco" | "hemp" | "kratom", string> = {
+  ends: "Online vape orders are “delivery sales” even when picked up: they need a commercial age/ID database check before the order is accepted, the Texas delivery-seller statement, an adult signature at handover and monthly reports. Selling online is locked until an age-verification service is connected. Only FDA-authorized vapes not made in China (or other listed countries) can be listed at all.",
+  tobacco: "Premium cigars and shisha: 21+ with photo ID at pickup or the door. Shisha listings carry the FDA nicotine warning.",
+  hemp: "Delta-9/CBD consumables need a DSHS retail registration ($5,000/year) and an ID check before each sale. The federal hemp redefinition takes effect Dec 11, 2026: ask your attorney before showing these online.",
+  kratom: "Botanical kratom only (18+ in Texas). No concentrated 7-OH products and no health claims.",
+};
 
 type Category = { id: string; name: string };
 const RESTRICTED = new Set(["vapes", "refills", "premium-cigars", "botanicals"]);
@@ -42,11 +56,16 @@ export default function SettingsAdmin({ categories }: { categories: Category[] }
     load().catch((error) => setMessage({ section: "page", text: (error as Error).message, error: true }));
   }, [load]);
 
-  async function saveSection(section: "delivery" | "imports", event: FormEvent<HTMLFormElement>) {
+  async function saveSection(section: "delivery" | "imports" | "compliance", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const values =
-      section === "delivery"
+      section === "compliance"
+        ? {
+            onlineModes: Object.fromEntries((["ends", "tobacco", "hemp", "kratom"] as const).map((type) => [type, form.get(`mode-${type}`)])),
+            deliverySellerStatementFiled: form.get("statementFiled") === "on",
+          }
+        : section === "delivery"
         ? {
             enabled: form.get("enabled") === "on",
             radiusMiles: form.get("radiusMiles"),
@@ -87,7 +106,7 @@ export default function SettingsAdmin({ categories }: { categories: Category[] }
   }
 
   if (!settings) return <p className="admin-muted">{message?.text ?? "Loading…"}</p>;
-  const { delivery, imports } = settings;
+  const { delivery, imports, compliance } = settings;
   const note = (section: string) =>
     message?.section === section && <p className={`admin-alert ${message.error ? "admin-alert--error" : "admin-alert--success"}`} role="status">{message.text}</p>;
   const fieldError = (key: string) => errors[key] && <small className="promo-error">{errors[key]}</small>;
@@ -95,6 +114,37 @@ export default function SettingsAdmin({ categories }: { categories: Category[] }
 
   return (
     <div className="admin-body">
+      <form className="admin-card promo-form" onSubmit={(event) => saveSection("compliance", event)} key={`compliance-${JSON.stringify(compliance)}`}>
+        <h2>Compliance: what can be sold online</h2>
+        <p className="admin-muted">
+          Based on the compliance report (December 2026). It isn’t legal advice; have your attorney confirm these choices.
+          Everything else (glass, papers, charcoal, accessories) sells online normally behind the 21+ gate.
+        </p>
+        {(["ends", "tobacco", "hemp", "kratom"] as const).map((type) => (
+          <div key={type} className="compliance-row">
+            <label className="admin-field">
+              {REGULATED_LABELS[type]}
+              <select className="admin-select" name={`mode-${type}`} defaultValue={compliance.onlineModes[type]}>
+                {(Object.keys(MODE_LABELS) as OnlineMode[]).map((mode) => (
+                  <option key={mode} value={mode} disabled={type === "ends" && mode === "sell" && compliance.ageVerification === "none"}>
+                    {MODE_LABELS[mode]}{type === "ends" && mode === "sell" && compliance.ageVerification === "none" ? " (needs age verification)" : ""}
+                  </option>
+                ))}
+              </select>
+              {fieldError(type)}
+            </label>
+            <p className="admin-muted">{TYPE_NOTES[type]}</p>
+          </div>
+        ))}
+        <label className="admin-check">
+          <input type="checkbox" name="statementFiled" defaultChecked={compliance.deliverySellerStatementFiled} />
+          <span>We filed the delivery-seller statement with the Texas Comptroller (Health &amp; Safety Code §161.456).</span>
+        </label>
+        <p className="admin-muted">Age/ID verification service for online vape orders: <b>{compliance.ageVerification === "none" ? "not connected" : compliance.ageVerification}</b>.</p>
+        {note("compliance")}
+        <div className="admin-actions"><button className="admin-button admin-button--primary" type="submit">Save compliance settings</button></div>
+      </form>
+
       <form className="admin-card promo-form" onSubmit={(event) => saveSection("delivery", event)} key={`delivery-${JSON.stringify(delivery)}`}>
         <h2>Delivery</h2>
         <p className="admin-muted">Customers within the radius (straight line from the shop) can choose delivery at checkout. They pay in person on delivery.</p>

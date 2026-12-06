@@ -30,3 +30,13 @@
 .order-delivery { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9rem; }
 .order-badge.is-delivery { background: #5aa9ff26; color: #a8d2ff; }
 .order-card__discounts { color: #9dffaa; font-size: .85rem; }
+.order-card__handover { font-size: .85rem; color: #9dffaa; }
+.order-card__label { font-size: .85rem; }
+.order-handover { display: grid; gap: 10px; }
+.order-handover__title { margin: 0; }
+.order-handover__pay { margin: 0; color: var(--warn); font-weight: 600; }
+.order-handover .admin-field input { min-height: 40px; }
+.signature canvas { width: 100%; height: auto; aspect-ratio: 600 / 180; background: #fff; border-radius: 10px; touch-action: none; cursor: crosshair; }
+.signature-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+.signature-bar small { color: var(--muted); }
+.order-report input { min-height: 40px; }

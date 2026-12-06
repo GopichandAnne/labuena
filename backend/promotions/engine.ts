@@ -1,4 +1,5 @@
 import type { PromotionRow, PromotionType } from "../db/schema.ts";
+import { canBeFree, codesAllowed, type Regulated } from "../compliance/rules.ts";
 
 /** The promotion fields pricing needs (a PromotionRow fits). */
 export type Promotion = Pick<
@@ -6,7 +7,7 @@ export type Promotion = Pick<
   "id" | "name" | "type" | "percent" | "amountCents" | "quantity" | "getQuantity" | "appliesTo" | "targets" | "code" | "minSubtotalCents" | "startsAt" | "endsAt" | "active"
 >;
 
-export type PricingLine = { sku: string; categoryId: string; brand: string | null; unitPriceCents: number; quantity: number };
+export type PricingLine = { sku: string; categoryId: string; brand: string | null; unitPriceCents: number; quantity: number; regulated?: Regulated };
 
 export type AppliedDiscount = { promotionId: number; name: string; amountCents: number; skus: string[] };
 
@@ -96,7 +97,13 @@ function planItemPromotion(promotion: Promotion, units: Unit[]): Plan {
  * left, and so on. Then at most one order-wide deal (the best one) applies to
  * the discounted subtotal. Deals with a code apply only when that code is entered.
  */
-export function applyPromotions(lines: PricingLine[], promotions: Promotion[], enteredCode: string | null, now = new Date()): PromotionResult {
+export function applyPromotions(
+  lines: PricingLine[],
+  promotions: Promotion[],
+  enteredCode: string | null,
+  now = new Date(),
+  { fulfillment = "pickup" }: { fulfillment?: "pickup" | "delivery" } = {},
+): PromotionResult {
   const code = normalizeCode(enteredCode) || null;
   const subtotal = lines.reduce((total, line) => total + line.unitPriceCents * line.quantity, 0);
   const live = promotions.filter((promotion) => isLive(promotion, now) && (!promotion.code || normalizeCode(promotion.code) === code));
@@ -106,8 +113,16 @@ export function applyPromotions(lines: PricingLine[], promotions: Promotion[], e
   for (const line of lines) {
     unitsBySku.set(line.sku, Array.from({ length: line.quantity }, () => ({ sku: line.sku, price: line.unitPriceCents, used: false })));
   }
+  // Compliance: no "free" tobacco or vapes (FDA free-sample ban), and no promo codes on
+  // delivered tobacco or vapes (Texas HSC §161.087(b-1)).
+  const eligible = (promotion: Promotion, line: PricingLine) => {
+    const regulated = line.regulated ?? "none";
+    if (promotion.type === "buy_get" && (promotion.percent ?? 0) >= 100 && !canBeFree(regulated)) return false;
+    if (promotion.code && !codesAllowed(regulated, fulfillment)) return false;
+    return true;
+  };
   const unitsFor = (promotion: Promotion) =>
-    lines.filter((line) => matchesProduct(promotion, line)).flatMap((line) => unitsBySku.get(line.sku)!);
+    lines.filter((line) => matchesProduct(promotion, line) && eligible(promotion, line)).flatMap((line) => unitsBySku.get(line.sku)!);
 
   const discounts: AppliedDiscount[] = [];
   let remaining = live.filter((promotion) => promotion.type !== "order_off" && meetsMinimum(promotion, subtotal));

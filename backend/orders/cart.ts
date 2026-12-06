@@ -25,6 +25,7 @@ export function readCartItems(value: unknown): CartRequestItem[] {
 export type OrderableProduct = {
   sku: string;
   categoryId: string;
+  regulated: "ends" | "tobacco" | "hemp" | "kratom" | "none";
   name: string;
   brand: string | null;
   image: string | null;
@@ -37,6 +38,7 @@ export type OrderableProduct = {
 export type PricedLine = {
   sku: string;
   categoryId: string;
+  regulated: OrderableProduct["regulated"];
   name: string;
   brand: string | null;
   image: string | null;
@@ -68,6 +70,8 @@ export type PricedCart = {
 };
 
 export type PricingOptions = {
+  /** Per regulated type: whether it can be ordered online (see Admin → Settings → Compliance). */
+  onlineModes?: Partial<Record<Exclude<OrderableProduct["regulated"], "none">, "sell" | "in_store" | "hidden">>;
   /** Applies promotions to the priced lines (see backend/promotions/engine.ts). */
   promotions?: (lines: PricedLine[]) => { discounts: CartDiscount[]; discountCents: number; appliedCode: string | null; codeMessage: string | null };
   delivery?: {
@@ -107,12 +111,15 @@ export function priceCart(items: CartRequestItem[], products: OrderableProduct[]
         available: Math.max(product.available, 0),
         message: product.available <= 0 ? "Sold out." : `Only ${product.available} left.`,
       });
+    } else if (product.regulated !== "none" && options.onlineModes && (options.onlineModes[product.regulated] ?? "sell") !== "sell") {
+      problems.push({ sku, name: product.name, message: "Available in the shop only: it can't be ordered online." });
     } else if (options.delivery && !options.delivery.categories.includes(product.categoryId)) {
       problems.push({ sku, name: product.name, message: "Pickup only: this item can't be delivered." });
     } else {
       lines.push({
         sku,
         categoryId: product.categoryId,
+        regulated: product.regulated,
         name: product.name,
         brand: product.brand,
         image: product.image,

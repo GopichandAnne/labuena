@@ -1,5 +1,6 @@
 import type { DeliveryAddress, NotificationKind } from "../db/schema.ts";
 import type { EmailMessage } from "./email.ts";
+import { TEXAS_ECIG_NOTICE } from "../compliance/rules.ts";
 import type { ShopInfo } from "./messages.ts";
 
 export type ReceiptOrder = {
@@ -16,7 +17,7 @@ export type ReceiptOrder = {
   fulfillment: "pickup" | "delivery";
   deliveryAddress: DeliveryAddress | null;
   deliveryFeeCents: number;
-  items: { name: string; quantity: number; unitPriceCents: number }[];
+  items: { name: string; quantity: number; unitPriceCents: number; regulated?: string }[];
   discounts: { name: string; amountCents: number }[];
 };
 
@@ -81,6 +82,7 @@ export function orderEmail(kind: Exclude<NotificationKind, "ready">, order: Rece
     status,
     "",
     where,
+    ...(order.items.some((item) => item.regulated === "ends") ? ["", TEXAS_ECIG_NOTICE] : []),
     ...(link ? ["", `Order status: ${link}`] : []),
     "",
     `Questions? Call ${shop.phone}.`,
@@ -103,6 +105,7 @@ ${row("Total", money(order.totalCents), true)}
 </table>
 <p style="margin-top:16px"><b>${escapeHtml(status)}</b></p>
 <p>${escapeHtml(where)}</p>
+${order.items.some((item) => item.regulated === "ends") ? `<p style="font-size:13px;color:#333;border:1px solid #ccc;padding:10px;border-radius:6px">${escapeHtml(TEXAS_ECIG_NOTICE)}</p>` : ""}
 ${link ? `<p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#1a7f2b;color:#fff;text-decoration:none;border-radius:6px">View order status</a></p>` : ""}
 <p style="color:#555">Questions? Call <a href="tel:${escapeHtml(shop.phone.replace(/\D/g, ""))}">${escapeHtml(shop.phone)}</a>.</p>`,
   );

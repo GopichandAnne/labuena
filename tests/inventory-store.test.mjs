@@ -12,8 +12,14 @@ import { TestD1 } from "./support/d1.mjs";
 const library = buildImageLibrary(["catalog/a.webp"], []);
 const header = ["SKU", "Name", "Category", "Price", "Stock", "Status", "Tags"];
 
+/** Marks every row as an FDA-authorized, US-made product so vape rows can be listed. */
+function compliant(matrix) {
+  const [head, ...rows] = matrix;
+  return [[...head, "FDA authorized", "Made in"], ...rows.map((row) => [...row, ...Array(Math.max(0, head.length - row.length)).fill(null), "Yes", "USA"])];
+}
+
 async function sync(db, matrix, fullSync = true) {
-  const parsed = parseInventorySheet(matrix);
+  const parsed = parseInventorySheet(compliant(matrix));
   assert.deepEqual(parsed.issues.filter((issue) => issue.level === "error"), []);
   const plan = planSync(await loadProductRecords(db), parsed.rows, library, { fullSync });
   return applySyncPlan(db, plan, "inventory.xlsx");
@@ -26,8 +32,8 @@ test("syncing sheets creates, updates and hides products, and the catalog lists 
     added: 2, updated: 0, hidden: 0, unchanged: 0,
   });
   assert.deepEqual(await listCatalogProducts(db), [
-    { id: "A", name: "Alpha", categoryId: "vapes", image: "/media/catalog/a.webp", priceCents: 1000, stock: 3, tags: ["mint", "ice"] },
-    { id: "B", name: "Beta", categoryId: "premium-cigars" },
+    { id: "A", name: "Alpha", categoryId: "vapes", regulated: "ends", nicotineWarning: true, image: "/media/catalog/a.webp", priceCents: 1000, stock: 3, tags: ["mint", "ice"] },
+    { id: "B", name: "Beta", categoryId: "premium-cigars", regulated: "tobacco" },
   ]);
 
   // B moves to the top and C is new; A is dropped from the sheet.
@@ -63,10 +69,10 @@ test("a failed sync changes nothing", async () => {
   const d1 = await TestD1.create();
   const db = drizzle(d1, { schema });
   await sync(db, [header, ["A", "Alpha", "Vapes", 10]]);
-  const plan = planSync(await loadProductRecords(db), parseInventorySheet([header, ["A", "Renamed", "Vapes", 10], ["B", "Beta", "Vapes"]]).rows, library, { fullSync: true });
+  const plan = planSync(await loadProductRecords(db), parseInventorySheet(compliant([header, ["A", "Renamed", "Vapes", 10], ["B", "Beta", "Vapes"]])).rows, library, { fullSync: true });
   d1.db.exec("CREATE TRIGGER fail_sync_log BEFORE INSERT ON inventory_syncs BEGIN SELECT RAISE(ABORT, 'disk full'); END");
   await assert.rejects(applySyncPlan(db, plan, "x.xlsx"));
-  assert.deepEqual(await listCatalogProducts(db), [{ id: "A", name: "Alpha", categoryId: "vapes", image: "/media/catalog/a.webp", priceCents: 1000 }]);
+  assert.deepEqual(await listCatalogProducts(db), [{ id: "A", name: "Alpha", categoryId: "vapes", regulated: "ends", nicotineWarning: true, image: "/media/catalog/a.webp", priceCents: 1000 }]);
 });
 
 test("relinking picks up photos uploaded or removed after the sync", async () => {

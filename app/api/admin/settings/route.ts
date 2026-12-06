@@ -1,7 +1,7 @@
 import { requireAdmin } from "../../../../backend/auth/admin.ts";
 import { getDb } from "../../../../backend/db/index.ts";
 import { errorResponse, readJson } from "../../../../backend/http.ts";
-import { getSettings, readDeliverySettings, readImportSettings, saveSetting } from "../../../../backend/settings/store.ts";
+import { getSettings, readComplianceSettings, readDeliverySettings, readImportSettings, saveSetting } from "../../../../backend/settings/store.ts";
 
 export async function GET(request: Request) {
   const denied = await requireAdmin(request);
@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Saves one section: { section: "delivery" | "imports", values }. */
+/** Saves one section: { section: "delivery" | "imports" | "compliance", values }. */
 export async function POST(request: Request) {
   const denied = await requireAdmin(request);
   if (denied) return denied;
@@ -29,6 +29,10 @@ export async function POST(request: Request) {
       const { value, errors } = readImportSettings(body.values);
       if (!value) return Response.json({ error: "Check the highlighted fields.", fieldErrors: errors }, { status: 400 });
       await saveSetting(db, "imports", value);
+    } else if (body.section === "compliance") {
+      const { value, errors } = readComplianceSettings(body.values, current.compliance);
+      if (!value) return Response.json({ error: "Check the highlighted fields.", fieldErrors: errors }, { status: 400 });
+      await saveSetting(db, "compliance", value);
     } else {
       return Response.json({ error: "Unknown settings section." }, { status: 400 });
     }

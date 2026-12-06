@@ -35,6 +35,9 @@ Sign in at **`/admin`** with the admin password.
 | Image | | A photo's file name, or an `https://` link. Blank uses a photo named after the SKU. |
 | Description | | One short line. |
 | Tags | | Extra search words, separated by commas. |
+| Type | | `Vape`, `Tobacco`, `Hemp`, `Kratom` or `None`. Blank uses the category (Vapes and Refills → Vape, Premium cigars → Tobacco, Botanicals → Hemp). |
+| FDA authorized | vapes | `Yes` only if this exact product is on FDA's list of authorized e-cigarettes. |
+| Made in | vapes | Country of manufacture, from the box. |
 
 Column names are matched loosely (`Qty`, `Quantity`, `On hand` all mean
 Stock; `Item code` means SKU), so most point-of-sale exports work as they
@@ -49,6 +52,13 @@ are. Extra columns are ignored.
   *is* there clears that field.
 - **Nothing is deleted.** Removed products are hidden, so they can come back
   and future orders can always refer to them.
+
+**Vapes are checked on every import.** A vape is kept off the website (status
+*Hidden*, with the reason shown in the preview and the admin) unless *FDA
+authorized* is `Yes` and *Made in* is filled in with a country that isn't
+China, Hong Kong, Russia, Iran, North Korea, Cuba or Venezuela (Texas SB 2024).
+Most disposables sold today (Geek Bar, Lost Mary, Raz, Foger, Off Stamp) fail
+both tests: don't list them, and take them off the shelf.
 
 ### Photos
 
@@ -67,17 +77,44 @@ files. They are resized to 1600px in the browser before upload.
 
 ## Age verification
 
-Every shop page (`app/(shop)/`) sits behind a 21+ gate. Visitors confirm their age
-once and the answer is kept in a cookie on that device for 30 days. Answering
-"no" leads to `/age-restricted`. The page is still rendered underneath the gate,
-so search engines can read it, but it can't be used until the visitor confirms.
-The gate is a plain form, so it works without JavaScript. The admin, the API and
-the restricted page are not gated. The logic is in `backend/age/gate.ts`.
+Every shop page (`app/(shop)/`) sits behind a 21+ gate that asks for a date of
+birth (age is worked out in Austin time). Under 21 leads to `/age-restricted`;
+an impossible date goes back to the gate. The answer is kept in a cookie for 30
+days. The gate is a plain form, so it works without JavaScript. The admin, the
+API and the legal pages are not gated. The logic is in `backend/age/gate.ts`.
 
-This gate is self-declared. Real ID checks happen in the shop: staff check photo
-ID at pickup. Shipping vapes or tobacco would also need a third-party
-age-verification service at checkout and an adult signature on delivery
-(PACT Act).
+This gate is self-declared. The legal ID check happens at hand-over (below).
+
+## Compliance
+
+The rules are in `backend/compliance/rules.ts`; the research behind them is in
+the compliance report. Nothing here is legal advice: have an attorney review it.
+
+- **What can be sold online.** Admin → Settings → *Compliance* sets, for each
+  product type, whether it is sold online, shown as *In-store only*, or hidden.
+  Defaults: vapes in-store only, tobacco sold, hemp hidden, kratom sold. Vapes
+  can't be switched to online sale until an age/ID verification service is set
+  up and the Texas delivery-seller statement is marked as filed (Texas Health
+  & Safety Code §161.452–.456 requires a database age check before an
+  e-cigarette delivery order is accepted).
+- **Warnings.** Vape and tobacco products (except premium cigars) carry FDA's
+  nicotine warning on the catalog and at checkout. Vape orders show the Texas
+  e-cigarette notice, also printed on the receipt.
+- **Promotions.** Free tobacco or vapes (100%-off "buy X get Y") are never
+  applied (FDA free-sample ban), and promo codes don't apply to delivered
+  tobacco or vapes (Texas §161.087).
+- **Hand-over.** *Hand over…* (pickup) or *Delivered…* (delivery) records the ID
+  type, that the photo and age were checked, the name match and the staff
+  member. Deliveries and vape orders also need the adult's printed name and a
+  signature on screen; the signature is stored and viewable from the order.
+  Records are kept, never deleted (PACT Act: 4 years).
+- **Delivery label.** Each order has a *Print label* link (4×6) with the
+  required PACT Act statement for vape orders.
+- **Monthly report.** Orders → *Vape delivery-sales report* downloads a CSV of
+  a month's completed online vape sales (one row per product, by city and ZIP),
+  for the PACT Act and Texas reports due by the 10th of the next month.
+- **Legal pages.** `/terms`, `/privacy` and `/accessibility` are drafts for an
+  attorney to review.
 
 ## Orders and payments
 

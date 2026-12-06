@@ -133,3 +133,6 @@
 .admin-select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #ffffff30; background: #0a0c0a; color: var(--white); font: inherit; }
 .admin-table .admin-select { min-height: 36px; }
 .admin-add-mapping { margin-top: 14px; }
+
+.compliance-row { display: grid; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid #ffffff10; }
+.compliance-row .admin-muted { margin: 0; font-size: .85rem; }

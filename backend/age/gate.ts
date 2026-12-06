@@ -41,3 +41,24 @@ export function returnPath(request: Request, requested: unknown): string {
   }
   return "/";
 }
+
+/** Today's date in Austin, as [year, month, day]. */
+function todayInAustin(now: Date): [number, number, number] {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+  return [get("year"), get("month"), get("day")];
+}
+
+/**
+ * Age in whole years from a date of birth, or null if the date isn't real
+ * (e.g. February 30) or is in the future.
+ */
+export function ageFromBirthDate(year: number, month: number, day: number, now = new Date()): number | null {
+  if (![year, month, day].every(Number.isInteger) || year < 1900 || month < 1 || month > 12 || day < 1) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  const [ty, tm, td] = todayInAustin(now);
+  let age = ty - year;
+  if (tm < month || (tm === month && td < day)) age--;
+  return age < 0 ? null : age;
+}

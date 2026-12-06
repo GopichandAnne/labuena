@@ -171,6 +171,11 @@ export default function Home() {
         </div>
         <p>North Austin. North Lamar. 21+.</p>
         <p>For adults 21+ only.</p>
+        <nav className="footer-legal" aria-label="Legal">
+          <a href="/terms">Terms of sale</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/accessibility">Accessibility</a>
+        </nav>
       </footer>
     </main>
   );

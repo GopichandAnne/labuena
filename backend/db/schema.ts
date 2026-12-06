@@ -29,6 +29,14 @@ export const products = sqliteTable(
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** Featured order: the product's row position in the last full sync. */
     sortOrder: integer("sort_order").notNull().default(0),
+    /** How the product is regulated: ends (vapes), tobacco, hemp, kratom or none. See backend/compliance. */
+    regulated: text("regulated", { enum: ["ends", "tobacco", "hemp", "kratom", "none"] }).notNull().default("none"),
+    /** For vapes: on FDA's list of authorized e-cigarettes. */
+    fdaAuthorized: integer("fda_authorized", { mode: "boolean" }),
+    /** For vapes: country of manufacture (Texas bans offering vapes made in listed countries). */
+    madeIn: text("made_in"),
+    /** Why the product is kept off the website, when compliance rules block it. */
+    complianceNote: text("compliance_note"),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
   },
@@ -104,6 +112,8 @@ export const orders = sqliteTable(
     /** When an unpaid card order is released, as "YYYY-MM-DD HH:MM:SS" UTC. */
     expiresAt: text("expires_at"),
     cancelReason: text("cancel_reason"),
+    /** The ID check and signature recorded at pickup or delivery. */
+    handover: text("handover", { mode: "json" }).$type<Handover>(),
     createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
     paidAt: text("paid_at"),
@@ -124,6 +134,9 @@ export const orderItems = sqliteTable(
     name: text("name").notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
     quantity: integer("quantity").notNull(),
+    /** Snapshot for delivery-sale reports (brand and regulated type at the time of sale). */
+    brand: text("brand"),
+    regulated: text("regulated", { enum: ["ends", "tobacco", "hemp", "kratom", "none"] }).notNull().default("none"),
   },
   (table) => [index("order_items_order_idx").on(table.orderId), index("order_items_sku_idx").on(table.sku)],
 );
@@ -239,3 +252,19 @@ export const departmentMappings = sqliteTable("department_mappings", {
 });
 
 export type DepartmentMappingRow = typeof departmentMappings.$inferSelect;
+
+/** What staff record when handing an order over (Texas HSC §161.453, PACT Act §376a). */
+export type Handover = {
+  idType: "drivers_license" | "state_id" | "passport" | "military_id";
+  /** The customer is old enough per the ID (21+, or 18+ for kratom-only orders). */
+  ageConfirmed: true;
+  /** The name on the ID matches the order. */
+  nameMatches: true;
+  /** Who signed (delivery orders and orders with vapes). */
+  signerName: string | null;
+  /** R2 key of the captured signature image, if one was taken. */
+  signatureKey: string | null;
+  /** Staff member or driver who checked the ID. */
+  checkedBy: string;
+  at: string;
+};

@@ -1,4 +1,5 @@
 import type { InventoryField } from "./columns.ts";
+import { listingBlock, type Regulated } from "../compliance/rules.ts";
 import { resolveImage, type ImageLibrary } from "./images.ts";
 import type { InventoryIssue, InventoryRow } from "./sheet.ts";
 
@@ -16,9 +17,14 @@ export type ProductRecord = {
   image: string | null;
   tags: string[];
   sortOrder: number;
+  regulated: Regulated;
+  fdaAuthorized: boolean | null;
+  madeIn: string | null;
+  /** Set when compliance rules keep the product off the website. */
+  complianceNote: string | null;
 };
 
-export type ComparedField = Exclude<keyof ProductRecord, "sku" | "sortOrder" | "image">;
+export type ComparedField = Exclude<keyof ProductRecord, "sku" | "sortOrder" | "image" | "complianceNote">;
 
 /** Fields whose change counts as an update. `image` follows `imageRef`, and order alone isn't an update. */
 export const COMPARED_FIELDS: ComparedField[] = [
@@ -31,6 +37,9 @@ export const COMPARED_FIELDS: ComparedField[] = [
   "status",
   "imageRef",
   "tags",
+  "regulated",
+  "fdaAuthorized",
+  "madeIn",
 ];
 
 export type FieldChange = {
@@ -69,6 +78,9 @@ const OPTIONAL_FIELDS = {
   image: "imageRef",
   description: "description",
   tags: "tags",
+  regulated: "regulated",
+  fdaAuthorized: "fdaAuthorized",
+  madeIn: "madeIn",
 } as const satisfies Partial<Record<InventoryField, keyof ProductRecord>>;
 
 type OptionalField = keyof typeof OPTIONAL_FIELDS;
@@ -148,7 +160,19 @@ export function planSync(
       image: photo.image,
       tags: fields.tags,
       sortOrder: fullSync ? index : current ? current.sortOrder : nextSortOrder++,
+      regulated: fields.regulated,
+      fdaAuthorized: fields.fdaAuthorized,
+      madeIn: fields.madeIn,
+      complianceNote: null,
     };
+    // Compliance: products that may not be offered online stay hidden, whatever the sheet says.
+    next.complianceNote = listingBlock(next);
+    if (next.complianceNote) {
+      if (fields.status === "active") {
+        plan.issues.push({ level: "warning", row: row.row, sku, column: "Type", message: `Kept off the website. ${next.complianceNote}` });
+      }
+      next.status = "hidden";
+    }
 
     if (next.status === "active" && !next.image) {
       plan.withoutPhoto.push({ row: row.row, sku, name: row.name });
@@ -172,7 +196,7 @@ export function planSync(
 
     if (changes.length) plan.updated.push({ row: row.row, sku, name: row.name, changes });
     else plan.unchanged++;
-    if (changes.length || current.sortOrder !== next.sortOrder) plan.writes.push(next);
+    if (changes.length || current.sortOrder !== next.sortOrder || current.complianceNote !== next.complianceNote) plan.writes.push(next);
   });
 
   if (fullSync) {

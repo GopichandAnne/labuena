@@ -13,7 +13,10 @@ export type InventoryField =
   | "status"
   | "image"
   | "description"
-  | "tags";
+  | "tags"
+  | "regulated"
+  | "fdaAuthorized"
+  | "madeIn";
 
 export type InventoryColumn = {
   field: InventoryField;
@@ -119,6 +122,33 @@ export const INVENTORY_COLUMNS: InventoryColumn[] = [
     help: "Extra search words, separated by commas.",
     example: "mint, menthol",
     width: 24,
+  },
+  {
+    field: "regulated",
+    header: "Type",
+    required: false,
+    aliases: ["product type", "regulated", "compliance type", "regulation"],
+    help: "Vape, Tobacco, Hemp, Kratom or None. Blank uses the category (Vapes/Refills = Vape, Premium cigars = Tobacco, Botanicals = Hemp). Set Tobacco for shisha and Kratom for kratom.",
+    example: "Vape",
+    width: 10,
+  },
+  {
+    field: "fdaAuthorized",
+    header: "FDA authorized",
+    required: false,
+    aliases: ["fda", "fda authorised", "pmta", "fda approved", "authorized"],
+    help: "Vapes only: Yes if this exact product is on FDA's list of authorized e-cigarettes. Vapes without Yes are kept off the website.",
+    example: "Yes",
+    width: 14,
+  },
+  {
+    field: "madeIn",
+    header: "Made in",
+    required: false,
+    aliases: ["country", "country of origin", "origin", "manufactured in", "country of manufacture"],
+    help: "Vapes only: country of manufacture. Vapes made in China (or Hong Kong, Macau, Russia, Iran, North Korea, Cuba, Venezuela) are kept off the website (Texas SB 2024).",
+    example: "USA",
+    width: 12,
   },
 ];
 

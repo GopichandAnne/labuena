@@ -136,7 +136,7 @@ test("failed texts are retried, opt-outs and permanent errors are not, and stale
   const down = fakeTwilio({ status: 500, body: {} });
   await applyStaffAction(third.db, third.order.id, "ready");
   await notifyOrder(third.db, third.order.id, "ready", down.notifier);
-  await applyStaffAction(third.db, third.order.id, "picked_up", { idChecked: true });
+  await applyStaffAction(third.db, third.order.id, "picked_up", { handover: { idType: "drivers_license", ageConfirmed: true, nameMatches: true, checkedBy: "Test Staff", signerName: null, signatureKey: null, at: "2026-12-06T00:00:00Z" } });
   assert.equal(await retryNotifications(third.db, down.notifier), 0);
   assert.match((await texts(third.db))[0].error, /moved on/);
 });

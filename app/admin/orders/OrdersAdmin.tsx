@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NotificationRow, OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
+import { ID_TYPE_LABELS } from "../../../backend/compliance/handover.ts";
+import HandoverForm, { type HandoverInput } from "./HandoverForm";
 
 type Order = OrderRow & { items: OrderItemRow[]; texts: NotificationRow[]; discounts: { id: number; name: string; amountCents: number }[] };
 
@@ -63,9 +65,13 @@ function PaymentBadge({ order }: { order: Order }) {
   return <span className="order-badge">Awaiting card payment</span>;
 }
 
-function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: Order, action: Action, extra?: { idChecked?: boolean; reason?: string }) => void; busy: boolean }) {
+type ActionExtra = { handover?: HandoverInput; reason?: string };
+
+function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: Order, action: Action, extra?: ActionExtra) => void; busy: boolean }) {
   const [handingOver, setHandingOver] = useState(false);
-  const [idChecked, setIdChecked] = useState(false);
+  const hasVapes = order.items.some((item) => item.regulated === "ends");
+  const restricted = order.items.some((item) => item.regulated !== "none");
+  const kratomOnly = restricted && order.items.every((item) => item.regulated === "kratom" || item.regulated === "none");
   const overdue = order.status === "ready" && order.readyAt && ageHours(order.readyAt) > 72;
   const cancel = () => {
     const reason = window.prompt(`Cancel order ${order.number}? Its items go back on the shelf.${order.paymentStatus === "paid" ? " It was paid by card, so it will be marked for a refund." : ""}\n\nReason (optional):`, "");
@@ -112,22 +118,32 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
       {order.transactionId && <p className="admin-muted">Authorize.net transaction {order.transactionId}</p>}
       <TextStatus order={order} />
 
+      {order.handover && (
+        <p className="order-card__handover">
+          ID checked by {order.handover.checkedBy} ({ID_TYPE_LABELS[order.handover.idType]})
+          {order.handover.signerName && <> · signed by {order.handover.signerName}</>}
+          {order.handover.signatureKey && <> · <a href={`/api/admin/orders/${order.id}/signature`} target="_blank" rel="noreferrer">view signature</a></>}
+        </p>
+      )}
+      {(order.status === "placed" || order.status === "ready") && (
+        <p className="order-card__label">
+          <a href={`/admin/orders/${order.id}/label`} target="_blank" rel="noreferrer">Print bag label</a>
+          {hasVapes && " · vape order: label with the PACT Act statement"}
+        </p>
+      )}
+
       {handingOver ? (
-        <div className="order-handover">
-          <label className="admin-check">
-            <input type="checkbox" checked={idChecked} onChange={(event) => setIdChecked(event.target.checked)} />
-            <span>
-              I checked a valid photo ID{order.fulfillment === "delivery" ? " at the door" : ""}: the customer is <b>21 or older</b> and the name matches <b>{order.customerName}</b>.
-              {order.paymentStatus === "unpaid" && <small>Collect {format(order.totalCents)} on the Modisoft terminal before handing over.</small>}
-            </span>
-          </label>
-          <div className="admin-actions">
-            <button className="admin-button admin-button--primary" type="button" disabled={!idChecked || busy} onClick={() => onAction(order, "picked_up", { idChecked: true })}>
-              {order.fulfillment === "delivery" ? "Confirm delivered" : "Confirm pickup"}
-            </button>
-            <button className="admin-button admin-button--quiet" type="button" onClick={() => { setHandingOver(false); setIdChecked(false); }}>Back</button>
-          </div>
-        </div>
+        <HandoverForm
+          customerName={order.customerName}
+          totalLabel={format(order.totalCents)}
+          unpaid={order.paymentStatus === "unpaid"}
+          delivery={order.fulfillment === "delivery"}
+          needsSignature={order.fulfillment === "delivery" || hasVapes}
+          minimumAge={kratomOnly ? 18 : 21}
+          busy={busy}
+          onBack={() => setHandingOver(false)}
+          onConfirm={(handover) => onAction(order, "picked_up", { handover })}
+        />
       ) : (
         <div className="admin-actions">
           {order.status === "placed" && (
@@ -157,6 +173,12 @@ export default function OrdersAdmin() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<number | null>(null);
   const [showClosed, setShowClosed] = useState(false);
+  const [reportMonth, setReportMonth] = useState(() => {
+    const last = new Date();
+    last.setUTCDate(1);
+    last.setUTCMonth(last.getUTCMonth() - 1);
+    return last.toISOString().slice(0, 7);
+  });
   const knownIds = useRef<Set<number> | null>(null);
   const [newIds, setNewIds] = useState<Set<number>>(new Set());
 
@@ -187,7 +209,7 @@ export default function OrdersAdmin() {
     document.title = waiting ? `(${waiting}) Orders | Shop admin` : "Orders | Shop admin";
   }, [orders]);
 
-  async function act(order: Order, action: Action, extra: { idChecked?: boolean; reason?: string } = {}) {
+  async function act(order: Order, action: Action, extra: ActionExtra = {}) {
     setBusy(order.id);
     try {
       await api(`/api/admin/orders/${order.id}`, { method: "POST", body: JSON.stringify({ action, ...extra }) });
@@ -237,7 +259,15 @@ export default function OrdersAdmin() {
       ))}
       <section className="admin-card" aria-label="Closed orders">
         <h2>Closed <span className="order-count">{closed.length}</span></h2>
-        <button className="admin-button" type="button" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"} recent picked up and cancelled orders</button>
+        <div className="admin-actions">
+          <button className="admin-button" type="button" onClick={() => setShowClosed(!showClosed)}>{showClosed ? "Hide" : "Show"} recent picked up and cancelled orders</button>
+          <label className="admin-field admin-field--inline order-report">
+            Vape delivery-sales report
+            <input type="month" value={reportMonth} onChange={(event) => setReportMonth(event.target.value)} />
+          </label>
+          <a className="admin-button" href={`/api/admin/reports/delivery-sales?month=${reportMonth}`}>Download CSV</a>
+        </div>
+        <p className="admin-muted">For the Texas Comptroller monthly report (due by the 10th): every completed online order with vapes, by city and ZIP. Keep these records 4+ years.</p>
         {showClosed && (
           <div className="order-grid order-grid--closed">
             {closed.map((order) => <OrderCard key={order.id} order={order} onAction={act} busy={busy === order.id} />)}

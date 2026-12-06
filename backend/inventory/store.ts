@@ -5,8 +5,8 @@ import { inventorySyncs, products, type InventorySyncRow } from "../db/schema.ts
 import { resolveImage, type ImageLibrary } from "./images.ts";
 import type { ProductRecord, SyncPlan } from "./plan.ts";
 
-/** D1 allows 100 bound parameters per statement; a product row uses 12. */
-const ROWS_PER_INSERT = 8;
+/** D1 allows 100 bound parameters per statement; a product row uses 16. */
+const ROWS_PER_INSERT = 6;
 const SKUS_PER_UPDATE = 90;
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -31,6 +31,10 @@ export async function loadProductRecords(db: Database): Promise<ProductRecord[]>
       image: products.image,
       tags: products.tags,
       sortOrder: products.sortOrder,
+      regulated: products.regulated,
+      fdaAuthorized: products.fdaAuthorized,
+      madeIn: products.madeIn,
+      complianceNote: products.complianceNote,
     })
     .from(products)
     .orderBy(products.sortOrder, products.name);
@@ -82,6 +86,10 @@ export async function applySyncPlan(
             image: sql.raw("excluded.image"),
             tags: sql.raw("excluded.tags"),
             sortOrder: sql.raw("excluded.sort_order"),
+            regulated: sql.raw("excluded.regulated"),
+            fdaAuthorized: sql.raw("excluded.fda_authorized"),
+            madeIn: sql.raw("excluded.made_in"),
+            complianceNote: sql.raw("excluded.compliance_note"),
             updatedAt: sql`CURRENT_TIMESTAMP`,
           },
         }),

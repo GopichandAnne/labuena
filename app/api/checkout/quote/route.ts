@@ -14,19 +14,22 @@ export async function POST(request: Request) {
     const items = readCartItems(body?.items);
     const db = getDb();
     const config = checkoutConfig();
-    const { delivery } = await getSettings(db);
+    const { delivery, compliance } = await getSettings(db);
     const fulfillment = body.fulfillment === "delivery" && delivery.enabled ? "delivery" : "pickup";
     const cart = await quoteCart(db, items, {
       taxBps: config.taxBps,
       code: typeof body.code === "string" ? body.code : null,
       fulfillment,
       delivery,
+      compliance,
     });
     const categoryName = new Map(catalogCategories.map((category) => [category.id, category.name]));
     return Response.json({
       cart,
       paymentMethods: paymentMethods(config),
       smsAvailable: smsAvailable(),
+      // Texas HSC §161.454(b) notice, shown when the cart has e-cigarette products.
+      hasVapes: cart.lines.some((line) => line.regulated === "ends"),
       delivery: {
         enabled: delivery.enabled,
         radiusMiles: delivery.radiusMiles,
