@@ -83,7 +83,10 @@ an impossible date goes back to the gate. The answer is kept in a cookie for 30
 days. The gate is a plain form, so it works without JavaScript. The admin, the
 API and the legal pages are not gated. The logic is in `backend/age/gate.ts`.
 
-This gate is self-declared. The legal ID check happens at hand-over (below).
+This gate is self-declared. Every online order, whatever is in it, also needs
+a date of birth at checkout showing 21+ (checked on the server and kept on the
+order), and a 21+ photo ID check at hand-over, where staff see the date of
+birth given online next to the ID check (below).
 
 ## Compliance
 

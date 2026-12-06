@@ -57,6 +57,13 @@
       "when": 1796518575819,
       "tag": "0007_compliance_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1796570341858,
+      "tag": "0008_customer_birth_date",
+      "breakpoints": true
     }
   ]
 }

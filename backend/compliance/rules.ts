@@ -98,9 +98,9 @@ export const TEXAS_ECIG_NOTICE =
 export const PACT_LABEL =
   "CIGARETTES/NICOTINE/SMOKELESS TOBACCO: FEDERAL LAW REQUIRES THE PAYMENT OF ALL APPLICABLE EXCISE TAXES, AND COMPLIANCE WITH APPLICABLE LICENSING AND TAX-STAMPING OBLIGATIONS";
 
-/** Types that need a photo ID check (and signature, for deliveries) at handover. */
-export function minimumAge(regulated: Regulated): number {
-  return regulated === "kratom" ? 18 : 21;
+/** Every online order needs a 21+ photo ID check at hand-over, whatever is in it (shop policy; Texas law sets 18 for kratom). */
+export function minimumAge(_regulated: Regulated): number {
+  return 21;
 }
 
 /** Whether a promotion may make this type free (21 CFR 1140.16(d) bans free tobacco samples). */

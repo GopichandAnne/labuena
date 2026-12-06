@@ -70,8 +70,6 @@ type ActionExtra = { handover?: HandoverInput; reason?: string };
 function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: Order, action: Action, extra?: ActionExtra) => void; busy: boolean }) {
   const [handingOver, setHandingOver] = useState(false);
   const hasVapes = order.items.some((item) => item.regulated === "ends");
-  const restricted = order.items.some((item) => item.regulated !== "none");
-  const kratomOnly = restricted && order.items.every((item) => item.regulated === "kratom" || item.regulated === "none");
   const overdue = order.status === "ready" && order.readyAt && ageHours(order.readyAt) > 72;
   const cancel = () => {
     const reason = window.prompt(`Cancel order ${order.number}? Its items go back on the shelf.${order.paymentStatus === "paid" ? " It was paid by card, so it will be marked for a refund." : ""}\n\nReason (optional):`, "");
@@ -139,7 +137,8 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
           unpaid={order.paymentStatus === "unpaid"}
           delivery={order.fulfillment === "delivery"}
           needsSignature={order.fulfillment === "delivery" || hasVapes}
-          minimumAge={kratomOnly ? 18 : 21}
+          minimumAge={21}
+          birthDate={order.customerBirthDate}
           busy={busy}
           onBack={() => setHandingOver(false)}
           onConfirm={(handover) => onAction(order, "picked_up", { handover })}
