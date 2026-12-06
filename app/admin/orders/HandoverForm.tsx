@@ -91,13 +91,20 @@ function SignaturePad({ onChange }: { onChange: (dataUrl: string | null) => void
  * The hand-over check: photo ID type, 21+ and name match, who checked, and
  * (for deliveries and orders with vapes) the adult's printed name and signature.
  */
-export default function HandoverForm({ customerName, totalLabel, unpaid, delivery, needsSignature, minimumAge, busy, onConfirm, onBack }: {
+const formatBirthDate = (value: string) => {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+};
+
+export default function HandoverForm({ customerName, totalLabel, unpaid, delivery, needsSignature, minimumAge, birthDate, busy, onConfirm, onBack }: {
   customerName: string;
   totalLabel: string;
   unpaid: boolean;
   delivery: boolean;
   needsSignature: boolean;
   minimumAge: number;
+  /** Date of birth the customer gave at checkout, to compare with the ID. */
+  birthDate: string | null;
   busy: boolean;
   onConfirm: (handover: HandoverInput) => void;
   onBack: () => void;
@@ -124,7 +131,7 @@ export default function HandoverForm({ customerName, totalLabel, unpaid, deliver
       </label>
       <label className="admin-check">
         <input type="checkbox" checked={input.ageConfirmed} onChange={(event) => setInput({ ...input, ageConfirmed: event.target.checked })} />
-        <span>The ID is valid, not expired, and shows the customer is <b>{minimumAge} or older</b>.</span>
+        <span>The ID is valid, not expired, and shows the customer is <b>{minimumAge} or older</b>{birthDate && <> (date of birth given online: <b>{formatBirthDate(birthDate)}</b>)</>}.</span>
       </label>
       <label className="admin-check">
         <input type="checkbox" checked={input.nameMatches} onChange={(event) => setInput({ ...input, nameMatches: event.target.checked })} />

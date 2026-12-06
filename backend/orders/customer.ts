@@ -1,9 +1,13 @@
+import { MINIMUM_AGE, ageFromBirthDate } from "../age/gate.ts";
+
 /** Contact details for an order, validated. */
 export type Customer = {
   name: string;
   phone: string;
   email: string | null;
   notes: string | null;
+  /** Date of birth given at checkout, YYYY-MM-DD; staff compare it with the photo ID. */
+  birthDate: string;
   /** Agreed to texts about this order. */
   smsOptIn: boolean;
 };
@@ -21,7 +25,7 @@ export function normalizeUsPhone(value: string): string | null {
   return `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
 }
 
-export function readCustomer(value: unknown): { customer: Customer | null; errors: CustomerErrors } {
+export function readCustomer(value: unknown, now = new Date()): { customer: Customer | null; errors: CustomerErrors } {
   const input = (value ?? {}) as Record<string, unknown>;
   const errors: CustomerErrors = {};
 
@@ -37,11 +41,17 @@ export function readCustomer(value: unknown): { customer: Customer | null; error
 
   const notes = (typeof input.notes === "string" ? input.notes.trim().slice(0, 500) : "") || null;
 
+  // Every order, whatever is in it: the shop sells to adults 21 and over only.
+  const birth = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean(input.birthDate, 10));
+  const age = birth ? ageFromBirthDate(Number(birth[1]), Number(birth[2]), Number(birth[3]), now) : null;
+  if (age === null) errors.birthDate = "Enter your date of birth.";
+  else if (age < MINIMUM_AGE) errors.birthDate = `You must be ${MINIMUM_AGE} or older to order.`;
+
   if (input.ageConfirmed !== true) {
     errors.ageConfirmed = "Confirm that you're 21 or older and will bring a valid photo ID.";
   }
 
   return Object.keys(errors).length
     ? { customer: null, errors }
-    : { customer: { name, phone: phone!, email, notes, smsOptIn: input.smsOptIn === true }, errors };
+    : { customer: { name, phone: phone!, email, notes, birthDate: birth![0], smsOptIn: input.smsOptIn === true }, errors };
 }

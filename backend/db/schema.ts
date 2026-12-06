@@ -94,6 +94,8 @@ export const orders = sqliteTable(
     customerEmail: text("customer_email"),
     notes: text("notes"),
     /** The customer agreed to texts about this order. */
+    /** Date of birth given at checkout (YYYY-MM-DD); null on orders placed before it was asked. */
+    customerBirthDate: text("customer_birth_date"),
     smsOptIn: integer("sms_opt_in", { mode: "boolean" }).notNull().default(false),
     fulfillment: text("fulfillment", { enum: ["pickup", "delivery"] }).notNull().default("pickup"),
     /** JSON: { line1, line2, city, state, zip } for delivery orders. */

@@ -27,6 +27,12 @@ type AddressCheck = { state: "idle" | "checking" | "ok" | "error"; message: stri
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const format = (cents: number) => money.format(cents / 100);
 
+/** Latest date of birth that is 21 today (the server checks again, in Austin time). */
+function latestBirthDate() {
+  const today = new Date();
+  return `${today.getFullYear() - 21}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+}
+
 export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
@@ -132,6 +138,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
             phone: form.get("phone"),
             email: form.get("email"),
             notes: form.get("notes"),
+            birthDate: form.get("birthDate"),
             ageConfirmed: form.get("ageConfirmed") === "on",
             smsOptIn: form.get("smsOptIn") === "on",
           },
@@ -303,6 +310,11 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
           Phone
           <input name="phone" type="tel" autoComplete="tel" required maxLength={30} aria-invalid={!!fieldErrors.phone} />
           {fieldErrors.phone && <small className="checkout-field-error">{fieldErrors.phone}</small>}
+        </label>
+        <label>
+          Date of birth <span className="checkout-optional">must match your photo ID</span>
+          <input name="birthDate" type="date" autoComplete="bday" required max={latestBirthDate()} aria-invalid={!!fieldErrors.birthDate} />
+          {fieldErrors.birthDate && <small className="checkout-field-error">{fieldErrors.birthDate}</small>}
         </label>
         <label>
           Email <span className="checkout-optional">optional, we’ll email your receipt</span>

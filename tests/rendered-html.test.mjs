@@ -248,7 +248,7 @@ test("answering the age gate", async () => {
 });
 
 const json = (body) => ({ method: "POST", headers: { origin: ORIGIN, "content-type": "application/json" }, body: JSON.stringify(body) });
-const pickupDetails = { name: "Sam Rivera", phone: "512 555 0134", email: "", ageConfirmed: true };
+const pickupDetails = { name: "Sam Rivera", phone: "512 555 0134", email: "", birthDate: "1990-04-12", ageConfirmed: true };
 
 test("checkout: quote, place a pay-at-pickup order, view it, and staff hand it over", async () => {
   await setUp();

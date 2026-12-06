@@ -11,7 +11,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><b>Your order:</b> name, phone number, optional email, the products ordered, and for delivery your address.</li>
-        <li><b>Age and ID checks:</b> that you confirmed being 21+ on this site (we don’t store your date of birth), and at handover the type of ID checked, who checked it and, for deliveries and vape orders, your printed name and signature. We don’t store copies of your ID.</li>
+        <li><b>Age and ID checks:</b> the date of birth you give at checkout (the site’s entry check doesn’t store it), so staff can compare it with your ID, and at handover the type of ID checked, who checked it and, for deliveries and vape orders, your printed name and signature. We don’t store copies of your ID.</li>
         <li><b>Basic technical data:</b> your IP address and browser information in our hosting provider’s logs, and small cookies that remember your age confirmation and your cart.</li>
       </ul>
 

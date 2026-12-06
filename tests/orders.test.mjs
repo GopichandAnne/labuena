@@ -19,7 +19,7 @@ import {
 } from "../backend/orders/store.ts";
 import { TestD1 } from "./support/d1.mjs";
 
-const customer = { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, smsOptIn: false };
+const customer = { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, birthDate: "1990-04-12", smsOptIn: false };
 
 async function shop() {
   const d1 = await TestD1.create();
@@ -65,10 +65,17 @@ test("prices come from the database, with Texas sales tax, and problems are repo
 test("customer details are checked and the phone number tidied", () => {
   assert.equal(normalizeUsPhone("+1 512.568.7868"), "(512) 568-7868");
   assert.equal(normalizeUsPhone("568-7868"), null);
-  const ok = readCustomer({ name: "  Sam  Rivera ", phone: "5125550134", email: "", ageConfirmed: true });
-  assert.deepEqual(ok.customer, { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, smsOptIn: false });
+  const ok = readCustomer({ name: "  Sam  Rivera ", phone: "5125550134", email: "", birthDate: "1990-04-12", ageConfirmed: true });
+  assert.deepEqual(ok.customer, { name: "Sam Rivera", phone: "(512) 555-0134", email: null, notes: null, birthDate: "1990-04-12", smsOptIn: false });
   const bad = readCustomer({ name: "S", phone: "123", email: "nope", ageConfirmed: false });
-  assert.deepEqual(Object.keys(bad.errors).sort(), ["ageConfirmed", "email", "name", "phone"]);
+  assert.deepEqual(Object.keys(bad.errors).sort(), ["ageConfirmed", "birthDate", "email", "name", "phone"]);
+  // Every order needs a date of birth showing 21+, whatever is in the cart.
+  const now = new Date("2026-12-06T18:00:00Z");
+  const born = (birthDate) => readCustomer({ name: "Sam Rivera", phone: "5125550134", birthDate, ageConfirmed: true }, now).errors.birthDate;
+  assert.equal(born("2005-12-06"), undefined, "21 today");
+  assert.match(born("2005-12-07"), /21 or older/);
+  assert.match(born("1990-02-30"), /date of birth/);
+  assert.match(born(""), /date of birth/);
 });
 
 test("placing an order reserves stock until it's picked up or cancelled", async () => {
