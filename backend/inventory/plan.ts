@@ -1,6 +1,6 @@
 import type { InventoryField } from "./columns.ts";
 import { listingBlock, type Regulated } from "../compliance/rules.ts";
-import { resolveImage, type ImageLibrary } from "./images.ts";
+import { resolveImages, type ImageLibrary } from "./images.ts";
 import type { InventoryIssue, InventoryRow } from "./sheet.ts";
 
 /** The product fields a spreadsheet controls, as stored in the database. */
@@ -13,8 +13,12 @@ export type ProductRecord = {
   priceCents: number | null;
   stock: number | null;
   status: "active" | "hidden";
+  /** Listed, but shown as out of stock (with "notify me") until the flag is cleared. */
+  outOfStock: boolean;
   imageRef: string | null;
   image: string | null;
+  /** More photos after the main one. */
+  gallery: string[];
   tags: string[];
   sortOrder: number;
   regulated: Regulated;
@@ -24,7 +28,7 @@ export type ProductRecord = {
   complianceNote: string | null;
 };
 
-export type ComparedField = Exclude<keyof ProductRecord, "sku" | "sortOrder" | "image" | "complianceNote">;
+export type ComparedField = Exclude<keyof ProductRecord, "sku" | "sortOrder" | "image" | "gallery" | "complianceNote">;
 
 /** Fields whose change counts as an update. `image` follows `imageRef`, and order alone isn't an update. */
 export const COMPARED_FIELDS: ComparedField[] = [
@@ -35,6 +39,7 @@ export const COMPARED_FIELDS: ComparedField[] = [
   "priceCents",
   "stock",
   "status",
+  "outOfStock",
   "imageRef",
   "tags",
   "regulated",
@@ -134,6 +139,8 @@ export function planSync(
     inSheet.add(sku);
     const fields = { ...row };
     if (current) for (const key of keep) (fields as Record<string, unknown>)[key] = current[key];
+    // The Status column also carries the out-of-stock flag.
+    if (current && keep.includes("status")) fields.outOfStock = current.outOfStock;
     if (current && keep.includes("status") && current.status === "hidden") {
       plan.issues.push({
         level: "warning",
@@ -142,9 +149,9 @@ export function planSync(
         message: "This product is hidden and the file has no Status column, so it stays hidden. Add a Status column with Active to list it.",
       });
     }
-    const photo = resolveImage(fields.imageRef, sku, library);
-    if (photo.warning) {
-      plan.issues.push({ level: "warning", row: row.row, sku, column: "Image", message: photo.warning });
+    const photos = resolveImages(fields.imageRef, sku, library);
+    for (const warning of photos.warnings) {
+      plan.issues.push({ level: "warning", row: row.row, sku, column: "Image", message: warning });
     }
 
     const next: ProductRecord = {
@@ -156,8 +163,10 @@ export function planSync(
       priceCents: fields.priceCents,
       stock: fields.stock,
       status: fields.status,
+      outOfStock: fields.outOfStock,
       imageRef: fields.imageRef,
-      image: photo.image,
+      image: photos.images[0] ?? null,
+      gallery: photos.images.slice(1),
       tags: fields.tags,
       sortOrder: fullSync ? index : current ? current.sortOrder : nextSortOrder++,
       regulated: fields.regulated,
@@ -190,7 +199,7 @@ export function planSync(
       to: next[field],
     }));
     // A photo uploaded or removed since the last sync changes the image without changing the sheet.
-    if (!changes.some((change) => change.field === "imageRef") && !sameValue(current.image, next.image)) {
+    if (!changes.some((change) => change.field === "imageRef") && (!sameValue(current.image, next.image) || !sameValue(current.gallery, next.gallery))) {
       changes.push({ field: "image", from: current.image, to: next.image });
     }
 

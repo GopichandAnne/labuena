@@ -6,6 +6,7 @@ import { LOW_STOCK_THRESHOLD, catalogCategories, type CatalogProduct } from "./c
 import { changeQuantity } from "./cart";
 import { readStoredCart, writeStoredCart, type Cart } from "./cart-storage";
 import { imageSrc } from "./image-src";
+import ProductPhotos from "./ProductPhotos";
 import { NicotineWarning, TexasVapeNotice } from "../NicotineWarning";
 import { sortProducts, type ProductSort } from "./product-sort";
 import { matchesSearch, searchWords } from "./product-search";
@@ -166,7 +167,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                 {product.nicotineWarning && <NicotineWarning compact />}
                 <div className="catalog-product__visual" style={{ backgroundImage: `url("${basePath}/images/catalog/studio.webp")` }}>
                   {product.image ? (
-                    <img className="is-packshot" src={imageSrc(product.image)} alt={product.name} loading="lazy" />
+                    <ProductPhotos name={product.name} images={[product.image, ...(product.gallery ?? [])]} src={imageSrc} />
                   ) : (
                     <div className="shop-product-placeholder" aria-hidden="true"><b>LB</b><small>{category?.name}</small></div>
                   )}

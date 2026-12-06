@@ -12,8 +12,8 @@ export const reservedUnits = sql<number>`(
   WHERE oi.sku = ${products.sku} AND o.status IN ('pending_payment', 'placed', 'ready')
 )`;
 
-/** Stock minus reserved units, or NULL when stock isn't tracked. */
-export const availableUnits = sql<number | null>`CASE WHEN ${products.stock} IS NULL THEN NULL ELSE ${products.stock} - ${reservedUnits} END`;
+/** Stock minus reserved units; 0 when flagged out of stock; NULL when stock isn't tracked. */
+export const availableUnits = sql<number | null>`CASE WHEN ${products.outOfStock} THEN 0 WHEN ${products.stock} IS NULL THEN NULL ELSE ${products.stock} - ${reservedUnits} END`;
 
 export async function loadOrderableProducts(db: Database, skus: string[]): Promise<OrderableProduct[]> {
   if (skus.length === 0) return [];

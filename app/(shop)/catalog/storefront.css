@@ -111,3 +111,9 @@ html:has(.shop-cart[open]) { overflow: hidden; }
 .catalog-product > .nicotine-warning--compact { border-radius: 16px 16px 0 0; }
 .texas-vape-notice { margin: 6px 0 0; color: #cfcdd3; font-size: .75rem; line-height: 1.4; }
 .checkout-form .texas-vape-notice { padding: 12px 14px; border-radius: 12px; border: 1px solid #ffffff30; font-size: .85rem; }
+
+/* More photos: small thumbnails along the bottom of the product photo. */
+.shop .catalog-thumbs { position: absolute; left: 8px; bottom: 8px; display: flex; gap: 4px; z-index: 2; }
+.shop .catalog-thumbs button { width: 34px; height: 34px; padding: 2px; border-radius: 6px; border: 1px solid rgb(255 255 255 / 25%); background: rgb(0 0 0 / 45%); cursor: pointer; }
+.shop .catalog-thumbs button[aria-pressed="true"] { border-color: var(--green, #2bff4a); }
+.shop .catalog-thumbs img { width: 100%; height: 100%; object-fit: contain; display: block; }

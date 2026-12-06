@@ -2,11 +2,12 @@ import { desc, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../db/index.ts";
 import { inventorySyncs, products, type InventorySyncRow } from "../db/schema.ts";
-import { resolveImage, type ImageLibrary } from "./images.ts";
+import { resolveImages, type ImageLibrary } from "./images.ts";
 import type { ProductRecord, SyncPlan } from "./plan.ts";
 
 /** D1 allows 100 bound parameters per statement; a product row uses 16. */
-const ROWS_PER_INSERT = 6;
+// D1 allows 100 bound parameters per statement; a product row uses 18.
+const ROWS_PER_INSERT = 5;
 const SKUS_PER_UPDATE = 90;
 
 function chunk<T>(items: T[], size: number): T[][] {
@@ -27,8 +28,10 @@ export async function loadProductRecords(db: Database): Promise<ProductRecord[]>
       priceCents: products.priceCents,
       stock: products.stock,
       status: products.status,
+      outOfStock: products.outOfStock,
       imageRef: products.imageRef,
       image: products.image,
+      gallery: products.gallery,
       tags: products.tags,
       sortOrder: products.sortOrder,
       regulated: products.regulated,
@@ -84,6 +87,8 @@ export async function applySyncPlan(
             status: sql.raw("excluded.status"),
             imageRef: sql.raw("excluded.image_ref"),
             image: sql.raw("excluded.image"),
+            gallery: sql.raw("excluded.gallery"),
+            outOfStock: sql.raw("excluded.out_of_stock"),
             tags: sql.raw("excluded.tags"),
             sortOrder: sql.raw("excluded.sort_order"),
             regulated: sql.raw("excluded.regulated"),
@@ -129,9 +134,11 @@ export async function listRecentSyncs(db: Database, limit = 10): Promise<Invento
 export async function relinkPhotos(db: Database, library: ImageLibrary): Promise<number> {
   const statements: BatchItem<"sqlite">[] = [];
   for (const product of await loadProductRecords(db)) {
-    const { image } = resolveImage(product.imageRef, product.sku, library);
-    if (image !== product.image) {
-      statements.push(db.update(products).set({ image, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(products.sku, product.sku)));
+    const { images } = resolveImages(product.imageRef, product.sku, library);
+    const image = images[0] ?? null;
+    const gallery = images.slice(1);
+    if (image !== product.image || JSON.stringify(gallery) !== JSON.stringify(product.gallery)) {
+      statements.push(db.update(products).set({ image, gallery, updatedAt: sql`CURRENT_TIMESTAMP` }).where(eq(products.sku, product.sku)));
     }
   }
   if (statements.length) await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);

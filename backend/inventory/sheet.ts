@@ -25,6 +25,8 @@ export type InventoryRow = {
   priceCents: number | null;
   stock: number | null;
   status: "active" | "hidden";
+  /** Status said "Out of stock": listed, can't be ordered, customers can ask to be told when it's back. */
+  outOfStock: boolean;
   imageRef: string | null;
   tags: string[];
   regulated: Regulated;
@@ -111,11 +113,14 @@ export function parseStock(cell: Cell): { stock: number | null; error?: string; 
   return { stock: value };
 }
 
-export function parseStatus(cell: Cell): { status: "active" | "hidden"; error?: string } {
-  const value = text(cell).toLowerCase();
-  if (ACTIVE_WORDS.has(value)) return { status: "active" };
-  if (HIDDEN_WORDS.has(value)) return { status: "hidden" };
-  return { status: "active", error: `Status "${text(cell)}" should be Active or Hidden.` };
+const OUT_OF_STOCK_WORDS = new Set(["out of stock", "out", "sold out", "oos", "out-of-stock", "soldout", "back soon", "coming soon"]);
+
+export function parseStatus(cell: Cell): { status: "active" | "hidden"; outOfStock: boolean; error?: string } {
+  const value = text(cell).toLowerCase().replace(/\s+/g, " ");
+  if (ACTIVE_WORDS.has(value)) return { status: "active", outOfStock: false };
+  if (OUT_OF_STOCK_WORDS.has(value)) return { status: "active", outOfStock: true };
+  if (HIDDEN_WORDS.has(value)) return { status: "hidden", outOfStock: false };
+  return { status: "active", outOfStock: false, error: `Status "${text(cell)}" should be Active, Out of stock or Hidden.` };
 }
 
 export function parseTags(cell: Cell): string[] {
@@ -286,6 +291,7 @@ export function parseInventorySheet(matrix: Cell[][], options: SheetOptions = {}
       priceCents: price.cents,
       stock: stock.stock,
       status: status.status,
+      outOfStock: status.outOfStock,
       imageRef: text(cell("image")) || null,
       tags: parseTags(cell("tags")),
       regulated: regulated ?? defaultRegulated(category.id),

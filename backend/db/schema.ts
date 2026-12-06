@@ -21,10 +21,14 @@ export const products = sqliteTable(
     stock: integer("stock"),
     /** "active" products are listed in the catalog; "hidden" ones are not. */
     status: text("status", { enum: ["active", "hidden"] }).notNull().default("active"),
+    /** Listed but out of stock (the sheet's Status "Out of stock"): can't be ordered; customers can ask to be notified. */
+    outOfStock: integer("out_of_stock", { mode: "boolean" }).notNull().default(false),
     /** What the spreadsheet's Image column said, kept so exports round-trip. */
     imageRef: text("image_ref"),
     /** The resolved URL or site path the storefront displays. */
     image: text("image"),
+    /** JSON array of more photo URLs, after the main one. */
+    gallery: text("gallery", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** JSON array of search tags. */
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** Featured order: the product's row position in the last full sync. */

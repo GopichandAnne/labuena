@@ -18,6 +18,8 @@ export type CatalogProduct = {
   brand?: string;
   description?: string;
   image?: string;
+  /** More photos after the main one. */
+  gallery?: string[];
   priceCents?: number;
   /** Units on hand, or undefined when stock isn't tracked. */
   stock?: number;

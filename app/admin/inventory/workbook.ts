@@ -70,7 +70,7 @@ export async function downloadInventoryWorkbook(products: ProductRecord[] | null
           case "brand": return text(product.brand);
           case "price": return product.priceCents == null ? null : { value: product.priceCents / 100, format: "0.00" };
           case "stock": return product.stock == null ? null : { value: product.stock, format: "0" };
-          case "status": return { value: product.status === "hidden" ? "Hidden" : "Active" };
+          case "status": return { value: product.status === "hidden" ? "Hidden" : product.outOfStock ? "Out of stock" : "Active" };
           case "image": return text(product.imageRef);
           case "description": return text(product.description);
           case "tags": return text(product.tags.join(", "));

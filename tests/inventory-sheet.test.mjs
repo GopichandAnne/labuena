@@ -13,8 +13,8 @@ test("reads a well-formed sheet into typed rows", () => {
   assert.deepEqual(issues, []);
   assert.deepEqual(ignoredColumns, []);
   assert.deepEqual(rows, [
-    { row: 2, sku: "GB-1", name: "Geek Bar Pulse · Mint", categoryId: "vapes", brand: "Geek Bar", description: "Disposable", priceCents: 2499, stock: 12, status: "active", imageRef: "mint.jpg", tags: ["mint", "menthol"], regulated: "ends", fdaAuthorized: null, madeIn: null },
-    { row: 3, sku: "10045", name: "Bobalu Maduro", categoryId: "premium-cigars", brand: null, description: null, priceCents: 129950, stock: 3, status: "active", imageRef: null, tags: [], regulated: "tobacco", fdaAuthorized: null, madeIn: null },
+    { row: 2, sku: "GB-1", name: "Geek Bar Pulse · Mint", categoryId: "vapes", brand: "Geek Bar", description: "Disposable", priceCents: 2499, stock: 12, status: "active", outOfStock: false, imageRef: "mint.jpg", tags: ["mint", "menthol"], regulated: "ends", fdaAuthorized: null, madeIn: null },
+    { row: 3, sku: "10045", name: "Bobalu Maduro", categoryId: "premium-cigars", brand: null, description: null, priceCents: 129950, stock: 3, status: "active", outOfStock: false, imageRef: null, tags: [], regulated: "tobacco", fdaAuthorized: null, madeIn: null },
   ]);
 });
 
