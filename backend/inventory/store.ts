@@ -47,7 +47,14 @@ export type AppliedSync = {
  * Writes a sync plan in a single D1 batch, which runs as one transaction: a
  * failure part-way leaves the catalog exactly as it was.
  */
-export async function applySyncPlan(db: Database, plan: SyncPlan, fileName: string): Promise<AppliedSync> {
+export type SyncSource = "upload" | "email" | "api";
+
+export async function applySyncPlan(
+  db: Database,
+  plan: SyncPlan,
+  fileName: string,
+  { source = "upload", note = null }: { source?: SyncSource; note?: string | null } = {},
+): Promise<AppliedSync> {
   const summary: AppliedSync = {
     added: plan.added.length,
     updated: plan.updated.length,
@@ -92,6 +99,8 @@ export async function applySyncPlan(db: Database, plan: SyncPlan, fileName: stri
       fileName: fileName.slice(0, 200) || "inventory",
       mode: plan.mode,
       rowCount: plan.added.length + plan.updated.length + plan.unchanged,
+      source,
+      note,
       ...summary,
     }),
   );
@@ -119,4 +128,42 @@ export async function relinkPhotos(db: Database, library: ImageLibrary): Promise
   }
   if (statements.length) await db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
   return statements.length;
+}
+
+/** Logs an automatic import that was held for review instead of applied. */
+export async function recordHeldImport(
+  db: Database,
+  held: { fileName: string; source: SyncSource; mode: "full" | "partial"; note: string; fileKey: string | null; plan: SyncPlan | null; rowCount: number },
+): Promise<number> {
+  const [row] = await db
+    .insert(inventorySyncs)
+    .values({
+      fileName: held.fileName.slice(0, 200) || "inventory",
+      mode: held.mode,
+      source: held.source,
+      status: "held",
+      note: held.note.slice(0, 1000),
+      fileKey: held.fileKey,
+      rowCount: held.rowCount,
+      added: held.plan?.added.length ?? 0,
+      updated: held.plan?.updated.length ?? 0,
+      hidden: held.plan?.hidden.length ?? 0,
+      unchanged: held.plan?.unchanged ?? 0,
+    })
+    .returning({ id: inventorySyncs.id });
+  return row.id;
+}
+
+export async function getSync(db: Database, id: number): Promise<InventorySyncRow | null> {
+  const [row] = await db.select().from(inventorySyncs).where(eq(inventorySyncs.id, id));
+  return row ?? null;
+}
+
+export async function dismissHeldImport(db: Database, id: number, note: string): Promise<boolean> {
+  const rows = await db
+    .update(inventorySyncs)
+    .set({ status: "dismissed", note })
+    .where(sql`${inventorySyncs.id} = ${id} AND ${inventorySyncs.status} = 'held'`)
+    .returning({ id: inventorySyncs.id });
+  return rows.length > 0;
 }

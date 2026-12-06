@@ -95,7 +95,7 @@ export function planSync(
   existing: ProductRecord[],
   rows: InventoryRow[],
   library: ImageLibrary,
-  { fullSync, columns }: { fullSync: boolean; columns?: Iterable<InventoryField> },
+  { fullSync, columns, protectedSkus = [] }: { fullSync: boolean; columns?: Iterable<InventoryField>; protectedSkus?: string[] },
 ): SyncPlan {
   // A column that isn't in the file leaves that field alone on existing products,
   // so a short POS export (SKU, name, price, stock) can't wipe photos or descriptions.
@@ -176,8 +176,10 @@ export function planSync(
   });
 
   if (fullSync) {
+    // Products on rows that had errors are in the file, so they aren't hidden.
+    const keep = new Set(protectedSkus.map((sku) => sku.toLowerCase()));
     for (const product of existing) {
-      if (!inSheet.has(product.sku) && product.status === "active") {
+      if (!inSheet.has(product.sku) && !keep.has(product.sku.toLowerCase()) && product.status === "active") {
         plan.hidden.push({ sku: product.sku, name: product.name });
       }
     }

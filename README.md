@@ -1,9 +1,10 @@
 # # Smoke Shop storefront
 
-Website and online catalog for # Smoke Shop in North Austin. Products, prices,
-stock and photos live in a database and are managed from an Excel spreadsheet
-through the admin at `/admin`. Customers order online and pick up in
-store, paying by card online (Authorize.net) or at pickup.
+Website and online store for # Smoke Shop in North Austin. Products, prices,
+stock and photos live in a database, managed from Excel or automatically from
+the POS report, through the admin at `/admin`. Customers order online for pickup
+or delivery within 5 miles, and pay in person on the shop's Modisoft terminal.
+Deals and promo codes apply at checkout.
 
 It runs on Cloudflare Workers: [vinext](https://github.com/cloudflare/vinext)
 (Next.js App Router on Vite), a **D1** database for products and orders, an **R2** bucket for
@@ -80,74 +81,157 @@ age-verification service at checkout and an adult signature on delivery
 
 ## Orders and payments
 
-Customers order online and **pick up in store**; staff check photo ID at
-pickup. Checkout (`/checkout`) offers:
+Customers order online for **pickup** or **local delivery** (see Delivery below).
+Staff check photo ID at the counter or at the door.
 
-- **Pay now by card** through Authorize.net's hosted payment page. Card details
-  are typed on Authorize.net's page and never touch this site. Available once
-  the Authorize.net keys are set (below).
-- **Pay at pickup** (cash or card in the shop). Turn it off with
-  `PAY_AT_PICKUP: "false"` in `wrangler.jsonc`.
+**All payments go through the shop's Modisoft systems.** Modisoft/Paycue doesn't
+offer a gateway or API a custom website can connect to (see
+`reports/Modisoft online payments options.md`). So by default customers pay **in
+person on the Modisoft terminal**: at pickup, or on delivery (card or cash). The
+site never handles card data.
 
-How it works:
+Online card payment stays switched off until Paycue issues gateway credentials
+for your Modisoft merchant account:
 
-- Prices and stock are re-checked on the server when the order is placed. Sales
-  tax is added at `SALES_TAX_BPS` (825 = 8.25%); confirm the right rate with your
-  accountant.
+- If Paycue can add an **Authorize.net** gateway to your merchant account (and
+  approves online sales of the products you sell), the site's Authorize.net
+  checkout is already built. Set the keys Paycue gives you (below) and "Pay now
+  by card" appears at checkout. Money still settles through Modisoft/Paycue.
+- Until then, don't connect any other processor.
+
+How ordering works:
+
+- Prices, stock and deals are re-checked on the server when the order is placed.
+  Sales tax is added at `SALES_TAX_BPS` (825 = 8.25%) on the discounted subtotal
+  plus any delivery fee. Confirm the right rate with your accountant.
 - Ordered items are **reserved** right away: the catalog shows stock minus open
   orders, and the database refuses an order that would oversell (two people
   can't both buy the last one).
-- An unpaid card order holds its items for 30 minutes, then is released
-  automatically. A scheduled job runs every 10 minutes to record payments and
-  release holds.
-- The customer gets an order page (`/orders/<private link>`) showing its status.
-  Bookmarking it is how they check on their order.
+- The customer gets an order page (`/orders/<private link>`) showing its status,
+  plus texts and an email receipt if set up.
 - Placing orders is rate-limited per visitor (5 a minute), so nobody can tie up
   stock with fake orders.
 
 **Staff** use **`/admin/orders`**. It refreshes every 30 seconds and shows the
 number of new orders in the tab title.
 
-1. *New:* pick the items, then **Mark ready**. The customer's page updates.
-2. *Ready for pickup:* when the customer arrives, **Hand over…**, tick that you
-   checked a valid photo ID (21+, name matches), collect payment if it's
-   pay-at-pickup, and **Confirm pickup**. The items come off stock.
+1. *New:* pick the items, then **Mark ready** (pickup) or **Out for delivery**
+   (delivery). The customer is told.
+2. When handing over, at the counter or at the door, tick that you checked a
+   valid photo ID (21+, name matches), collect payment on the Modisoft terminal
+   if it isn't paid, and confirm. The items come off stock. Ring the sale up in
+   Modisoft as usual so your POS inventory and scan data stay right.
 3. **Cancel order** releases the items. A cancelled order that was paid by card
-   is flagged *Refund due*. Refund it in the Authorize.net dashboard, then
-   click **Mark refunded**.
+   is flagged *Refund due*; refund it, then click **Mark refunded**.
 
-### Setting up Authorize.net
+### Online card payments (only with gateway keys from Modisoft/Paycue)
 
-Stripe and most mainstream processors don't allow vape or tobacco sales, so card
-payments go through Authorize.net. You'll need a **high-risk merchant account**
-from a provider that accepts vape and tobacco merchants and connects to the
-Authorize.net gateway.
+Ask Paycue whether they can board an Authorize.net gateway on your merchant
+account and approve card-not-present sales of your products (the questions are
+in the report). If they do, they'll give you an **API Login ID**,
+**Transaction Key** and **Signature Key**:
 
-1. **Test in the sandbox first.** Create a free sandbox account at
-   developer.authorize.net. In it, go to *Account → Settings → API Credentials &
-   Keys* to get the **API Login ID**, a **Transaction Key** and a **Signature
-   Key**. Put them in `.dev.vars` and restart `npm run dev`. Checkout now offers
-   card payment. Use test card `4111 1111 1111 1111` with any future expiry
-   date and any CVV.
-2. **Go live.** With your production Authorize.net account's keys:
+```sh
+npx wrangler secret put AUTHNET_API_LOGIN_ID
+npx wrangler secret put AUTHNET_TRANSACTION_KEY
+npx wrangler secret put AUTHNET_SIGNATURE_KEY
+```
+
+Set `"AUTHNET_ENVIRONMENT": "production"` in `wrangler.jsonc` and deploy. In the
+gateway's *Account → Webhooks*, add `https://<your-site>/api/payments/authorize-net`
+for `net.authorize.payment.authcapture.created`. Payments are re-checked with the
+gateway before an order is marked paid. An unpaid card order holds its items for
+30 minutes; a job every 10 minutes records late payments and releases expired
+holds. You can test with a free Authorize.net sandbox account and card
+`4111 1111 1111 1111`, with the keys in `.dev.vars`.
+
+## Delivery
+
+Turn delivery on in **`/admin/settings`**. There you set:
+
+- the **radius**: 5 miles by default, as a straight line from 10014 N Lamar Blvd
+- the **fee**, an optional **free-delivery threshold**, and a **minimum order**
+- **which categories can be delivered**; everything else is pickup only
+- an optional **note** shown at checkout (hours, timing)
+
+At checkout the customer picks Pickup or Delivery. The address is looked up with
+the US Census Bureau geocoder (free, no key) and must be in Texas and within the
+radius; it's checked again on the server when the order is placed. Delivery
+orders show the address, distance and a map link on the staff order card. The
+customer's order page, texts and email say "Out for delivery" and "Delivered"
+instead of the pickup wording.
+
+**Before delivering vapes or tobacco:** vapes, refills, cigars and botanicals
+start as pickup only. Delivering vapes, e-liquids or other tobacco to a customer
+is a "delivery sale" under the federal **PACT Act**. That means registering with
+the ATF and the Texas Comptroller, filing monthly reports, verifying the buyer's
+age against a commercial database **before** the sale, and checking ID and
+getting an adult (21+) signature at the door. Hemp/THC products have their own
+Texas rules. Get your attorney's go-ahead before turning those categories on.
+The site's self-declared age gate and ID-at-door checkbox are not database age
+verification.
+
+## Promotions
+
+Create deals in **`/admin/promotions`**:
+
+| Kind | Example |
+| --- | --- |
+| Percent off | 20% off all Geek Bar |
+| Dollars off each | $5 off each hookah |
+| Sale price | This item for $19.99 |
+| Multi-buy | Any 2 disposables for $40 (flavors can be mixed) |
+| Buy X, get Y | Buy 2 cigars, get 1 free (or 50% off) |
+| Off the whole order | $10 off orders over $50, or 10% off |
+
+Each deal can apply to everything, chosen categories, brands or products. It can
+have start and end dates, a minimum order, and an optional **promo code**. Deals
+without a code apply automatically. Live deals appear in a "Today's deals" banner
+on the catalog, as badges and crossed-out sale prices on products, and under a
+**Deals** filter. Code-only deals aren't advertised.
+
+At checkout, each item gets the single best deal (deals don't stack on the same
+item), then the best whole-order deal is applied on top. The discount lines show
+in the cart, on the order, on the staff card and on the email receipt, and are
+stored with the order. Pause, edit or delete deals any time; past orders keep the
+discount they got. Check manufacturer program rules and FDA rules (e.g. no free
+samples of tobacco products) before running "free" tobacco deals.
+
+## Automatic inventory import
+
+Instead of uploading a spreadsheet by hand, the shop's POS report can update the
+site automatically.
+
+1. **Departments.** POS files usually have departments, not the site's six
+   categories. The first time a file has an unknown department, the upload
+   preview (or the held import) asks you to map it to a category or to
+   **Don't list online** (lottery, fuel, beer…). Manage the list in
+   `/admin/settings`. Columns like UPC, Description, Dept, Retail Price and QOH
+   are recognized; if a file has only "Description", it's used as the product
+   name.
+2. **By email (recommended).** In Cloudflare, turn on **Email Routing** for your
+   domain and route an address such as `inventory@yourshop.com` to this Worker.
+   In Modisoft Insights, schedule the item/inventory report (Excel or CSV) to be
+   emailed there. In `/admin/settings`, list the sender address. Mail from
+   anyone else, or failing DMARC, is refused.
+3. **Or by URL** for scripts and automation tools. Set a token with
+   `npx wrangler secret put INVENTORY_IMPORT_TOKEN` (24+ random characters), then:
 
    ```sh
-   npx wrangler secret put AUTHNET_API_LOGIN_ID
-   npx wrangler secret put AUTHNET_TRANSACTION_KEY
-   npx wrangler secret put AUTHNET_SIGNATURE_KEY
+   curl -H "Authorization: Bearer $TOKEN" -F file=@items.xlsx https://<your-site>/api/inventory/import
    ```
 
-   Set `"AUTHNET_ENVIRONMENT": "production"` in `wrangler.jsonc`, then
-   `npm run db:migrate:remote` and `npm run deploy`.
-3. **Webhook (recommended).** In Authorize.net, go to *Account → Webhooks* and
-   add `https://<your-site>/api/payments/authorize-net` for the event
-   `net.authorize.payment.authcapture.created`. Payments are then recorded
-   within seconds. Without it they're still recorded, when the customer returns
-   from the payment page or by the 10-minute job. Every notification's
-   signature is checked, and the transaction is re-read from the API before an
-   order is marked paid.
+Reports are imported as a full product list by default (products missing from
+the report are hidden), or as partial updates (set in Settings). Columns the
+report doesn't have, like photos and descriptions, are left as they are.
+An automatic import is **held for review instead of applied** when the file
+isn't recognized, has unmapped departments, has problems on more than 2% of its
+rows, or would hide more than the set share of listed products (20% by
+default). Held imports show at the top of `/admin/inventory` with **Review**
+(same preview as an upload) and **Dismiss**. Every import is logged under
+*Recent updates* with where it came from.
 
-### Text messages
+## Text messages
 
 Customers can tick **"Text me about this order"** at checkout. It starts
 unticked: carriers require customers to opt in themselves. Those who do get a
@@ -185,7 +269,7 @@ To turn texts on:
    `+15125550000`), and set `SITE_URL` to the site's address so texts link to
    the order. Then `npm run db:migrate:remote` and `npm run deploy`.
 
-### Email receipts
+## Email receipts
 
 Customers who enter an email at checkout get:
 
@@ -248,12 +332,14 @@ npx wrangler login
 npx wrangler d1 create labuena          # copy the printed database_id into wrangler.jsonc
 npx wrangler r2 bucket create labuena-media
 npx wrangler secret put ADMIN_PASSWORD  # at least 12 characters
+# Automatic inventory import URL (optional; see "Automatic inventory import")
+npx wrangler secret put INVENTORY_IMPORT_TOKEN
 # Order texts (optional; see "Text messages")
 npx wrangler secret put TWILIO_ACCOUNT_SID
 npx wrangler secret put TWILIO_AUTH_TOKEN
 # Email receipts (optional; see "Email receipts")
 npx wrangler secret put RESEND_API_KEY
-# Card payments (optional; see "Setting up Authorize.net")
+# Online card payments: only with keys from Modisoft/Paycue (see "Online card payments")
 npx wrangler secret put AUTHNET_API_LOGIN_ID
 npx wrangler secret put AUTHNET_TRANSACTION_KEY
 npx wrangler secret put AUTHNET_SIGNATURE_KEY
@@ -275,11 +361,14 @@ need more. Spreadsheets are read in the browser to keep server work small.
 | --- | --- |
 | `app/(shop)/` | Shop pages (home, catalog, checkout, order status) and the 21+ gate in `layout.tsx`. |
 | `app/(shop)/catalog/` | Storefront catalog: filters, search, stock badges, cart. Categories are defined in `catalog-data.ts`; add one there to make it available in the sheet. |
-| `app/admin/` | Admin sign-in, the orders page and the inventory/photos page. `workbook.ts` reads and writes spreadsheets in the browser. |
+| `app/admin/` | Admin sign-in and the Orders, Inventory (with photos), Promotions and Settings pages. `workbook.ts` reads and writes spreadsheets in the browser. |
 | `app/api/admin/` | Admin API: sign-in, sync preview/apply, inventory export, photos. All require a session; writes must come from the site's own pages. |
-| `backend/inventory/` | Spreadsheet columns, parsing and validation (`sheet.ts`), photo matching (`images.ts`), the sync planner (`plan.ts`) and database writes (`store.ts`). |
+| `backend/inventory/` | Spreadsheet columns, parsing and validation (`sheet.ts`), photo matching (`images.ts`), the sync planner (`plan.ts`), database writes (`store.ts`), department mappings, and automatic imports by email or URL (`auto-import.ts`, `inbound.ts`). |
 | `backend/db/` | Drizzle schema, D1 access and sample products. Migrations are in `backend/drizzle/`. |
 | `backend/media/` | Photo upload, validation and serving from R2 at `/media/…`. |
+| `backend/promotions/` | Deal pricing engine (best deal per item, then order-wide), labels, storage and validation. |
+| `backend/delivery/` | Address validation, US Census geocoding and the radius check. |
+| `backend/settings/` | Shop settings edited in `/admin/settings` (delivery, automatic imports). |
 | `backend/orders/` | Cart pricing and tax, customer details, order storage, stock reservation and staff actions. |
 | `backend/payments/` | Authorize.net client (hosted payment page, transaction checks, webhook signatures) and the payment service. |
 | `backend/notifications/` | Order texts and emails: wording, receipt template, Twilio and Resend clients, sending once, retries. |

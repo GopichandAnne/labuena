@@ -1,19 +1,22 @@
 import { env } from "cloudflare:workers";
 import bundledPhotoNames from "virtual:static-catalog-images";
 import { getDb } from "../db/index.ts";
+import { loadDepartmentMap } from "./departments.ts";
 import { listPhotos } from "../media/photos.ts";
 import type { InventoryField } from "./columns.ts";
 import { buildImageLibrary, type ImageLibrary } from "./images.ts";
 import { INVENTORY_COLUMNS } from "./columns.ts";
 import { missingOptionalColumns, planSync, type SyncPlan } from "./plan.ts";
 import { MAX_ROWS, parseInventorySheet, type Cell, type InventoryIssue, type ParsedSheet } from "./sheet.ts";
-import { applySyncPlan, loadProductRecords, type AppliedSync } from "./store.ts";
+import { applySyncPlan, dismissHeldImport, loadProductRecords, type AppliedSync } from "./store.ts";
 
 /** What the browser sends: the sheet's cells and how to apply them. */
 export type SyncRequest = {
   fileName: string;
   fullSync: boolean;
   cells: Cell[][];
+  /** Set when applying an automatic import that was held for review. */
+  heldImportId: number | null;
 };
 
 export class BadRequest extends Error {}
@@ -32,7 +35,7 @@ function isCell(value: unknown): value is Cell {
 /** Validates an untrusted request body. */
 export function readSyncRequest(body: unknown): SyncRequest {
   if (!body || typeof body !== "object") throw new BadRequest("Expected a JSON object.");
-  const { fileName, fullSync, cells } = body as Record<string, unknown>;
+  const { fileName, fullSync, cells, heldImportId } = body as Record<string, unknown>;
   if (!Array.isArray(cells) || cells.length > MAX_ROWS + 20) throw new BadRequest(`Send at most ${MAX_ROWS} rows.`);
   for (const row of cells) {
     if (!Array.isArray(row) || row.length > MAX_CELLS_PER_ROW || !row.every(isCell)) {
@@ -43,6 +46,7 @@ export function readSyncRequest(body: unknown): SyncRequest {
     fileName: typeof fileName === "string" ? fileName.slice(0, 200) : "inventory",
     fullSync: fullSync === true,
     cells: cells as Cell[][],
+    heldImportId: Number.isInteger(heldImportId) ? (heldImportId as number) : null,
   };
 }
 
@@ -73,16 +77,19 @@ export type SyncPreview = {
   issues: InventoryIssue[];
   columns: ParsedSheet["columns"];
   ignoredColumns: string[];
+  unmappedDepartments: ParsedSheet["unmappedDepartments"];
+  skipped: ParsedSheet["skipped"];
   /** Headers of optional columns missing from the file; those fields are kept as they are. */
   keptColumns: string[];
 };
 
 async function prepare(request: SyncRequest): Promise<{ parsed: ParsedSheet; plan: SyncPlan | null; issues: InventoryIssue[] }> {
-  const parsed = parseInventorySheet(request.cells);
+  const db = getDb();
+  const parsed = parseInventorySheet(request.cells, { departments: await loadDepartmentMap(db) });
   if (parsed.issues.some((issue) => issue.level === "error")) {
     return { parsed, plan: null, issues: parsed.issues };
   }
-  const [existing, library] = await Promise.all([loadProductRecords(getDb()), loadImageLibrary()]);
+  const [existing, library] = await Promise.all([loadProductRecords(db), loadImageLibrary()]);
   const plan = planSync(existing, parsed.rows, library, {
     fullSync: request.fullSync,
     columns: Object.keys(parsed.columns) as InventoryField[],
@@ -116,6 +123,8 @@ export async function previewSync(request: SyncRequest): Promise<SyncPreview> {
     issues: issues.slice(0, PREVIEW_LIMIT),
     columns: parsed.columns,
     ignoredColumns: parsed.ignoredColumns,
+    unmappedDepartments: parsed.unmappedDepartments,
+    skipped: parsed.skipped,
     keptColumns: missingOptionalColumns(Object.keys(parsed.columns) as InventoryField[]).map(
       (field) => INVENTORY_COLUMNS.find((column) => column.field === field)?.header ?? field,
     ),
@@ -130,5 +139,8 @@ export async function applySync(request: SyncRequest): Promise<AppliedSync> {
   const { plan, issues } = await prepare(request);
   const errors = issues.filter((issue) => issue.level === "error");
   if (!plan || errors.length) throw new BadRequest(`The sheet has ${errors.length} problem(s) to fix first.`);
-  return applySyncPlan(getDb(), plan, request.fileName);
+  const db = getDb();
+  const applied = await applySyncPlan(db, plan, request.fileName);
+  if (request.heldImportId) await dismissHeldImport(db, request.heldImportId, "Reviewed and applied");
+  return applied;
 }

@@ -13,11 +13,12 @@
     // Sales tax added at checkout, in basis points: 825 = 8.25% (Austin, TX).
     // Confirm the rate for your products with your accountant.
     "SALES_TAX_BPS": "825",
-    // Offer "pay at pickup" at checkout. Set to "false" to require card payment.
+    // Let customers pay in person (at pickup or on delivery) on the Modisoft terminal.
     "PAY_AT_PICKUP": "true",
-    // "sandbox" for testing, "production" for real charges. Card payments
-    // turn on once the AUTHNET_API_LOGIN_ID and AUTHNET_TRANSACTION_KEY
-    // secrets are set (see README).
+    // Online card payments are off unless the AUTHNET_API_LOGIN_ID and
+    // AUTHNET_TRANSACTION_KEY secrets are set, which should only be gateway keys
+    // issued on the shop's Modisoft/Paycue merchant account (see README).
+    // "sandbox" for testing, "production" for real charges.
     "AUTHNET_ENVIRONMENT": "sandbox",
     // The site's public address, used for order links in text messages,
     // e.g. "https://labuena.example.workers.dev". Leave empty to send texts without a link.

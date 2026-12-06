@@ -96,3 +96,11 @@ html:has(.shop-cart[open]) { overflow: hidden; }
 .shop-add:disabled::after { display: none; }
 .shop-quantity button:disabled { opacity: .35; cursor: not-allowed; }
 .cart-checkout { width: 100%; margin-bottom: 10px; }
+.catalog-deal { position: absolute; top: 16px; left: 16px; padding: 7px 10px; border-radius: 100px; background: var(--green); color: #061007; font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.catalog-product__copy strong s { color: var(--muted); font-weight: 500; margin-right: 4px; }
+.shop-deals { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 18px; padding: 14px 18px; border-radius: 16px; border: 1px solid #31ff4866; background: #31ff480d; }
+.shop-deals strong { color: var(--green); }
+.shop-deals ul { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.shop-deals li b { color: var(--white); margin-right: 4px; }
+.shop-deals button { margin-left: auto; color: var(--green); text-decoration: underline; cursor: pointer; }
+.cart-deals-note { color: #9dffaa !important; }

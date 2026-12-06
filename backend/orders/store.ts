@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../db/index.ts";
-import { OPEN_ORDER_STATUSES, orderItems, orders, products, type OrderItemRow, type OrderRow, type OrderStatus } from "../db/schema.ts";
+import { OPEN_ORDER_STATUSES, orderDiscounts, orderItems, orders, products, type DeliveryAddress, type OrderItemRow, type OrderRow, type OrderStatus } from "../db/schema.ts";
 import type { OrderableProduct, PricedCart } from "./cart.ts";
 import { newOrderNumber, newOrderToken, sqlTimestamp } from "./codes.ts";
 import type { Customer } from "./customer.ts";
@@ -20,6 +20,7 @@ export async function loadOrderableProducts(db: Database, skus: string[]): Promi
   return db
     .select({
       sku: products.sku,
+      categoryId: products.categoryId,
       name: products.name,
       brand: products.brand,
       image: products.image,
@@ -36,12 +37,15 @@ export class OutOfStockError extends Error {}
 export type NewOrder = {
   cart: PricedCart;
   customer: Customer;
+  /** "card": paid online; "pickup": paid in person (at pickup, or on delivery). */
   paymentMethod: "card" | "pickup";
+  delivery?: { address: DeliveryAddress; distanceMiles: number } | null;
   /** For card orders: when the reservation is released if payment doesn't arrive. */
   expiresAt: Date | null;
 };
 
-export type OrderWithItems = OrderRow & { items: OrderItemRow[] };
+export type OrderDiscountRow = typeof orderDiscounts.$inferSelect;
+export type OrderWithItems = OrderRow & { items: OrderItemRow[]; discounts: OrderDiscountRow[] };
 
 /**
  * Creates an order and reserves its items in one D1 batch (a transaction). The
@@ -62,6 +66,12 @@ export async function createOrder(db: Database, order: NewOrder): Promise<OrderR
         customerEmail: customer.email,
         notes: customer.notes,
         smsOptIn: customer.smsOptIn,
+        fulfillment: cart.fulfillment,
+        deliveryAddress: order.delivery?.address ?? null,
+        deliveryDistance: order.delivery ? Math.round(order.delivery.distanceMiles * 100) : null,
+        deliveryFeeCents: cart.deliveryFeeCents,
+        discountCents: cart.discountCents,
+        promoCode: cart.appliedCode,
         subtotalCents: cart.subtotalCents,
         taxCents: cart.taxCents,
         totalCents: cart.totalCents,
@@ -78,6 +88,20 @@ export async function createOrder(db: Database, order: NewOrder): Promise<OrderR
               name: sql<string>`${line.name}`.as("name"),
               unitPriceCents: sql<number>`${line.unitPriceCents}`.as("unit_price_cents"),
               quantity: sql<number>`${line.quantity}`.as("quantity"),
+            })
+            .from(orders)
+            .where(eq(orders.number, number)),
+        ),
+      ),
+      ...cart.discounts.map((discount) =>
+        db.insert(orderDiscounts).select(
+          db
+            .select({
+              id: sql<number>`NULL`.as("id"),
+              orderId: orders.id,
+              promotionId: sql<number>`${discount.promotionId}`.as("promotion_id"),
+              name: sql<string>`${discount.name}`.as("name"),
+              amountCents: sql<number>`${discount.amountCents}`.as("amount_cents"),
             })
             .from(orders)
             .where(eq(orders.number, number)),
@@ -106,8 +130,16 @@ function errorText(error: unknown): string {
 
 async function withItems(db: Database, rows: OrderRow[]): Promise<OrderWithItems[]> {
   if (rows.length === 0) return [];
-  const items = await db.select().from(orderItems).where(inArray(orderItems.orderId, rows.map((row) => row.id))).orderBy(orderItems.id);
-  return rows.map((row) => ({ ...row, items: items.filter((item) => item.orderId === row.id) }));
+  const ids = rows.map((row) => row.id);
+  const [items, discounts] = await Promise.all([
+    db.select().from(orderItems).where(inArray(orderItems.orderId, ids)).orderBy(orderItems.id),
+    db.select().from(orderDiscounts).where(inArray(orderDiscounts.orderId, ids)).orderBy(orderDiscounts.id),
+  ]);
+  return rows.map((row) => ({
+    ...row,
+    items: items.filter((item) => item.orderId === row.id),
+    discounts: discounts.filter((discount) => discount.orderId === row.id),
+  }));
 }
 
 export async function getOrderByToken(db: Database, token: string): Promise<OrderWithItems | null> {

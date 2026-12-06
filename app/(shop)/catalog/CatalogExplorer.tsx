@@ -20,7 +20,9 @@ function stockLabel(stock: number | undefined) {
   return null;
 }
 
-export default function CatalogExplorer({ products }: { products: CatalogProduct[] }) {
+type Deal = { id: number; name: string; label: string };
+
+export default function CatalogExplorer({ products, deals = [] }: { products: CatalogProduct[]; deals?: Deal[] }) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
@@ -52,7 +54,8 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
     const terms = searchWords(query);
 
     return sortProducts(products.filter((product) => {
-      const matchesCategory = activeCategory === "all" || product.categoryId === activeCategory;
+      const matchesCategory =
+        activeCategory === "all" || (activeCategory === "deals" ? !!product.deals?.length : product.categoryId === activeCategory);
       return matchesCategory && (!brand || product.brand === brand) && matchesSearch(terms, [
         product.name,
         product.brand,
@@ -75,12 +78,13 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
       <div className="shop-intro">
         <p className="section-label"># Smoke Shop · North Austin</p>
         <h1 id="all-products-title">Shop <span>catalog</span></h1>
-        <p>{hasProducts ? "Prices and stock come straight from the shop. Online checkout is coming soon." : "Products aren’t listed online yet."}</p>
+        <p>{hasProducts ? "Prices and stock come straight from the shop. Order online for pickup or local delivery." : "Products aren’t listed online yet."}</p>
       </div>
 
       {hasProducts && <div className="shop-options">
         <label>Category <select value={activeCategory} onChange={(event) => setActiveCategory(event.target.value)}>
           <option value="all">All categories</option>
+          {products.some((product) => product.deals?.length) && <option value="deals">Deals</option>}
           {catalogCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>
         <label>Brand <select value={brand} onChange={(event) => setBrand(event.target.value)}>
@@ -100,6 +104,18 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
         </button>
       </div>}
 
+      {deals.length > 0 && (
+        <aside className="shop-deals" aria-label="Current deals">
+          <strong>Today’s deals</strong>
+          <ul>
+            {deals.map((deal) => <li key={deal.id}><b>{deal.label}</b> {deal.name}</li>)}
+          </ul>
+          {products.some((product) => product.deals?.length) && (
+            <button type="button" onClick={() => setActiveCategory("deals")}>See all deals</button>
+          )}
+        </aside>
+      )}
+
       <div className="shop-categories" role="group" aria-label="Browse by category">
         {catalogCategories.map((category) => (
           <button key={category.id} type="button" aria-pressed={activeCategory === category.id}
@@ -111,7 +127,7 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
       </div>
 
       <div className="shop-bar">
-        <h2>{selectedCategory?.name ?? (hasProducts ? "All products" : "Shop by department")}</h2>
+        <h2>{activeCategory === "deals" ? "Deals" : selectedCategory?.name ?? (hasProducts ? "All products" : "Shop by department")}</h2>
         {hasProducts &&
         <label className="catalog-search">
           <span className="sr-only">Search products</span>
@@ -124,7 +140,7 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
           />
         </label>
         }
-        {selectedCategory && <button type="button" onClick={() => setActiveCategory("all")}>View all</button>}
+        {(selectedCategory || activeCategory === "deals") && <button type="button" onClick={() => setActiveCategory("all")}>View all</button>}
       </div>
 
       {hasProducts && <div className="sr-only" aria-live="polite">
@@ -149,6 +165,7 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
                     <div className="shop-product-placeholder" aria-hidden="true"><b>#</b><small>{category?.name}</small></div>
                   )}
                   {label && <em className={soldOut ? "is-sold-out" : "is-low"}>{label}</em>}
+                  {product.deals?.length ? <span className="catalog-deal">{product.deals[0]}</span> : null}
                 </div>
                 <div className="catalog-product__copy">
                   <p>{product.brand ?? category?.name}</p>
@@ -156,7 +173,13 @@ export default function CatalogExplorer({ products }: { products: CatalogProduct
                   {product.description && <span>{product.description}</span>}
                   <div>
                     <small>{category?.name}</small>
-                    <strong>{product.priceCents == null ? "Call for price" : usd.format(product.priceCents / 100)}</strong>
+                    {product.priceCents == null ? (
+                      <strong>Call for price</strong>
+                    ) : product.salePriceCents != null ? (
+                      <strong><s>{usd.format(product.priceCents / 100)}</s> {usd.format(product.salePriceCents / 100)}</strong>
+                    ) : (
+                      <strong>{usd.format(product.priceCents / 100)}</strong>
+                    )}
                   </div>
                   <button
                     className="button button--primary shop-add"

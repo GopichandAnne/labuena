@@ -355,3 +355,145 @@ test("texts go out when an opted-in order is placed and marked ready, after the 
     globalThis.fetch = realFetch;
   }
 });
+
+async function admin(path, cookie, method = "GET", body) {
+  return fetchWorker(path, { method, headers: { cookie, origin: ORIGIN, "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+test("promotions: staff create a deal, the catalog advertises it, and checkout applies it and codes", async () => {
+  await setUp();
+  const cookie = await signIn();
+  const bad = await admin("/api/admin/promotions", cookie, "POST", { name: "", type: "bundle", amount: "", quantity: "1", appliesTo: "brands", targets: [] });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(Object.keys((await bad.json()).fieldErrors).sort(), ["amountCents", "name", "quantity", "targets"]);
+
+  const created = await admin("/api/admin/promotions", cookie, "POST", { name: "Geek Bar deal", type: "percent_off", percent: "20", appliesTo: "brands", targets: ["Geek Bar"] });
+  assert.equal(created.status, 201);
+  await admin("/api/admin/promotions", cookie, "POST", { name: "Welcome", type: "order_off", amount: "5", code: "hello5" });
+
+  const html = await render("/catalog");
+  assert.match(html, /Today’s deals/);
+  assert.match(html, /20% off/);
+  assert.match(html, /<s>\$24\.99<\/s> (<!-- -->)?\$19\.99/);
+  assert.doesNotMatch(html, /HELLO5/, "code deals aren't advertised");
+
+  const quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 2 }], code: "hello5" }))).json();
+  assert.deepEqual(quote.cart.discounts.map(({ name, amountCents }) => [name, amountCents]), [["Geek Bar deal", 1000], ["Welcome", 500]]);
+  assert.equal(quote.cart.appliedCode, "HELLO5");
+  assert.equal(quote.cart.totalCents, 3498 + Math.round(3498 * 0.0825));
+
+  const placed = await fetchWorker("/api/orders", json({ items: [{ sku: "GB-1", quantity: 2 }], code: "hello5", paymentMethod: "pickup", customer: pickupDetails, expectedTotalCents: quote.cart.totalCents }));
+  assert.equal(placed.status, 201);
+  const { order } = await (await fetchWorker(`/api${(await placed.json()).orderUrl}`)).json();
+  assert.deepEqual([order.discounts.length, order.totalCents], [2, quote.cart.totalCents]);
+});
+
+test("delivery: settings turn it on, addresses are checked, and orders carry the address and fee", async () => {
+  await setUp();
+  const cookie = await signIn();
+  const realFetch = globalThis.fetch;
+  let coordinates = { x: -97.70, y: 30.39 };
+  globalThis.fetch = async (url, init) =>
+    String(url).startsWith("https://geocoding.geo.census.gov/")
+      ? Response.json({ result: { addressMatches: [{ matchedAddress: "123 MAIN ST, AUSTIN, TX", coordinates }] } })
+      : realFetch(url, init);
+  try {
+    let quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 1 }], fulfillment: "delivery" }))).json();
+    assert.equal(quote.delivery.enabled, false);
+    assert.equal(quote.cart.fulfillment, "pickup", "delivery is off until turned on");
+
+    const saved = await admin("/api/admin/settings", cookie, "POST", { section: "delivery", values: { enabled: true, radiusMiles: "5", fee: "4.99", freeOver: "", minimum: "10", categories: ["vapes"], note: "" } });
+    assert.equal(saved.status, 200);
+
+    quote = await (await fetchWorker("/api/checkout/quote", json({ items: [{ sku: "GB-1", quantity: 1 }], fulfillment: "delivery" }))).json();
+    assert.deepEqual([quote.cart.fulfillment, quote.cart.deliveryFeeCents], ["delivery", 499]);
+    const address = { line1: "123 Main St", city: "Austin", zip: "78753" };
+    assert.equal((await (await fetchWorker("/api/checkout/delivery-check", json({ address }))).json()).ok, true);
+
+    const order = { items: [{ sku: "GB-1", quantity: 1 }], fulfillment: "delivery", address, paymentMethod: "pickup", customer: pickupDetails };
+    coordinates = { x: -97.739754, y: 30.276442 };
+    const tooFar = await fetchWorker("/api/orders", json(order));
+    assert.equal(tooFar.status, 400);
+    assert.match((await tooFar.json()).error, /6\.9 miles away/);
+
+    coordinates = { x: -97.70, y: 30.39 };
+    const placed = await fetchWorker("/api/orders", json(order));
+    assert.equal(placed.status, 201);
+    const { orders } = await (await admin("/api/admin/orders", cookie)).json();
+    assert.deepEqual([orders[0].fulfillment, orders[0].deliveryFeeCents, orders[0].deliveryAddress.line1], ["delivery", 499, "123 Main St"]);
+    assert.ok(orders[0].deliveryDistance > 0 && orders[0].deliveryDistance < 200);
+    assert.match(await render((await placed.json()).orderUrl), /Delivery/);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+function inventoryEmail({ from, csv }) {
+  const boundary = "XYZ";
+  const raw = [
+    `From: "Reports" <${from}>`,
+    "To: inventory@shop.test",
+    "Subject: Daily item report",
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain",
+    "",
+    "Attached.",
+    `--${boundary}`,
+    'Content-Type: text/csv; name="items.csv"',
+    'Content-Disposition: attachment; filename="items.csv"',
+    "Content-Transfer-Encoding: base64",
+    "",
+    Buffer.from(csv).toString("base64"),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+  let rejected = null;
+  return {
+    message: { from, headers: new Headers({ from: `"Reports" <${from}>` }), raw: new Blob([raw]).stream(), setReject: (reason) => { rejected = reason; } },
+    rejected: () => rejected,
+  };
+}
+
+test("emailed inventory reports from allowed senders are imported; others are refused", async () => {
+  const env = await setUp();
+  const cookie = await signIn();
+  await admin("/api/admin/settings", cookie, "POST", { section: "imports", values: { allowedSenders: "reports@pos.test", mode: "partial", maxHiddenPercent: "20" } });
+  const { default: worker } = await import("../dist/server/index.js");
+  const run = async (email) => {
+    const pending = [];
+    await worker.email(email.message, env, { waitUntil: (promise) => pending.push(promise), passThroughOnException() {} });
+    await Promise.all(pending);
+  };
+
+  const stranger = inventoryEmail({ from: "someone@evil.test", csv: "SKU,Name,Category,Price\nX,Bad,Vapes,1\n" });
+  await run(stranger);
+  assert.match(stranger.rejected(), /approved senders/);
+
+  const report = inventoryEmail({ from: "reports@pos.test", csv: "UPC,Description,Dept,Retail Price,QOH\nGB-1,Geek Bar Pulse · Miami Mint,Vapes,21.99,7\nNEW-9,Ashtray,Accessories,6,4\n" });
+  await run(report);
+  assert.equal(report.rejected(), null);
+  const html = await render("/catalog");
+  assert.match(html, /Ashtray/);
+  assert.match(html, /\$21\.99/);
+  const { syncs } = await (await admin("/api/admin/inventory", cookie)).json();
+  assert.deepEqual([syncs[0].source, syncs[0].status, syncs[0].added, syncs[0].updated], ["email", "applied", 1, 1]);
+});
+
+test("the import URL needs the secret token", async () => {
+  const env = await setUp();
+  const post = (token) => {
+    const form = new FormData();
+    form.append("file", new File(["SKU,Name,Category\nZ1,Lighter,Accessories\n"], "items.csv"));
+    return fetchWorker("/api/inventory/import", { method: "POST", headers: token ? { authorization: `Bearer ${token}` } : {}, body: form });
+  };
+  assert.equal((await post("x")).status, 404, "off until a token is set");
+  setTestEnv({ ...env, INVENTORY_IMPORT_TOKEN: "a-long-random-secret-token-123" });
+  assert.equal((await post("wrong")).status, 401);
+  // In the default "full list" mode a one-product file would hide every listed product, so it's held.
+  const held = await post("a-long-random-secret-token-123");
+  assert.equal(held.status, 202);
+  assert.match((await held.json()).reason, /hide 2 of 2 listed products/);
+});

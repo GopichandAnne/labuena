@@ -1,13 +1,23 @@
 /** Shared header for admin pages, with the section tabs and sign-out. */
-export default function AdminHeader({ title, current }: { title: string; current: "inventory" | "orders" }) {
+type Section = "orders" | "inventory" | "promotions" | "settings";
+
+const SECTIONS: { id: Section; label: string; href: string }[] = [
+  { id: "orders", label: "Orders", href: "/admin/orders" },
+  { id: "inventory", label: "Inventory", href: "/admin/inventory" },
+  { id: "promotions", label: "Promotions", href: "/admin/promotions" },
+  { id: "settings", label: "Settings", href: "/admin/settings" },
+];
+
+export default function AdminHeader({ title, current }: { title: string; current: Section }) {
   return (
     <header className="admin-header">
       <div>
         <p className="admin-eyebrow"># Smoke Shop admin</p>
         <h1>{title}</h1>
         <nav className="admin-tabs" aria-label="Admin sections">
-          <a href="/admin/orders" aria-current={current === "orders" ? "page" : undefined}>Orders</a>
-          <a href="/admin/inventory" aria-current={current === "inventory" ? "page" : undefined}>Inventory</a>
+          {SECTIONS.map((section) => (
+            <a key={section.id} href={section.href} aria-current={current === section.id ? "page" : undefined}>{section.label}</a>
+          ))}
         </nav>
       </div>
       <nav>

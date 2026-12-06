@@ -8,6 +8,12 @@ import { SHOP_ADDRESS, SHOP_PHONE, SHOP_PHONE_HREF } from "../../ShopChrome";
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const format = (cents: number) => money.format(cents / 100);
 
+const DELIVERY_HEADLINES: Partial<Record<PublicOrder["status"], { title: string; text: string }>> = {
+  placed: { title: "Order received", text: "We’re getting your order ready. This page updates when it’s on the way." },
+  ready: { title: "Out for delivery", text: "Your order is on the way. Have your photo ID ready; we can only hand it to the person named on the order." },
+  picked_up: { title: "Delivered", text: "Thanks for shopping with us!" },
+};
+
 const HEADLINES: Record<PublicOrder["status"], { title: string; text: string }> = {
   pending_payment: { title: "Waiting for payment", text: "Your items are held while you pay. Unpaid orders are released after 30 minutes." },
   placed: { title: "Order received", text: "We’re getting your order ready. This page updates when it’s ready for pickup." },
@@ -68,13 +74,14 @@ export default function OrderStatus({ token, initialOrder, returnedFrom, cardPay
     setBusy(false);
   }
 
-  const headline = HEADLINES[order.status];
+  const isDelivery = order.fulfillment === "delivery";
+  const headline = (isDelivery && DELIVERY_HEADLINES[order.status]) || HEADLINES[order.status];
   const stepIndex = STEPS.indexOf(order.status);
   const paymentText =
     order.paymentStatus === "paid" ? "Paid by card" :
     order.paymentStatus === "refund_due" ? "Paid; a refund is being arranged" :
     order.paymentStatus === "refunded" ? "Refunded" :
-    order.paymentMethod === "pickup" ? "Pay at pickup (cash or card)" : "Not paid yet";
+    order.paymentMethod === "pickup" ? (isDelivery ? "Pay on delivery (cash or card)" : "Pay at pickup (cash or card)") : "Not paid yet";
 
   return (
     <>
@@ -99,7 +106,7 @@ export default function OrderStatus({ token, initialOrder, returnedFrom, cardPay
 
       {stepIndex >= 0 && (
         <ol className="order-steps" aria-label="Order progress">
-          {["Received", "Ready for pickup", "Picked up"].map((label, index) => (
+          {(isDelivery ? ["Received", "Out for delivery", "Delivered"] : ["Received", "Ready for pickup", "Picked up"]).map((label, index) => (
             <li key={label} className={index <= stepIndex ? "is-done" : ""} aria-current={index === stepIndex ? "step" : undefined}>{label}</li>
           ))}
         </ol>
@@ -118,6 +125,10 @@ export default function OrderStatus({ token, initialOrder, returnedFrom, cardPay
           </ul>
           <dl className="checkout-totals">
             <div><dt>Subtotal</dt><dd>{format(order.subtotalCents)}</dd></div>
+            {order.discounts.map((discount) => (
+              <div key={discount.name} className="checkout-discount"><dt>{discount.name}</dt><dd>−{format(discount.amountCents)}</dd></div>
+            ))}
+            {isDelivery && <div><dt>Delivery</dt><dd>{order.deliveryFeeCents ? format(order.deliveryFeeCents) : "Free"}</dd></div>}
             <div><dt>Sales tax</dt><dd>{format(order.taxCents)}</dd></div>
             <div className="checkout-total"><dt>Total</dt><dd>{format(order.totalCents)}</dd></div>
           </dl>
@@ -125,14 +136,25 @@ export default function OrderStatus({ token, initialOrder, returnedFrom, cardPay
         </section>
 
         <section className="checkout-form" aria-labelledby="pickup-title">
-          <h2 id="pickup-title">Pickup</h2>
+          <h2 id="pickup-title">{isDelivery ? "Delivery" : "Pickup"}</h2>
           <dl className="order-facts">
             <div><dt>Name</dt><dd>{order.customerName}</dd></div>
             <div><dt>Phone</dt><dd>{order.customerPhone}</dd></div>
             <div><dt>Placed</dt><dd>{when(order.createdAt)}</dd></div>
-            <div><dt>Where</dt><dd>{SHOP_ADDRESS}</dd></div>
+            <div>
+              <dt>{isDelivery ? "To" : "Where"}</dt>
+              <dd>
+                {isDelivery && order.deliveryAddress
+                  ? [order.deliveryAddress.line1, order.deliveryAddress.line2, `${order.deliveryAddress.city}, ${order.deliveryAddress.state} ${order.deliveryAddress.zip}`].filter(Boolean).join(", ")
+                  : SHOP_ADDRESS}
+              </dd>
+            </div>
           </dl>
-          <p className="order-id-note">Bring a valid government-issued photo ID showing you’re 21 or older. The name must match the order.</p>
+          <p className="order-id-note">
+            {isDelivery
+              ? "Have a valid government-issued photo ID showing you’re 21 or older ready. We can only hand the order to the person named on it."
+              : "Bring a valid government-issued photo ID showing you’re 21 or older. The name must match the order."}
+          </p>
           <p className="checkout-muted">Questions? Call <a className="checkout-link" href={SHOP_PHONE_HREF}>{SHOP_PHONE}</a> and give your order number. Bookmark this page to check on your order.</p>
         </section>
       </div>

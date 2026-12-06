@@ -1,7 +1,7 @@
 import { waitUntil } from "cloudflare:workers";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import type { Database } from "../db/index.ts";
-import { notifications, orderItems, orders, type NotificationChannel, type NotificationKind, type NotificationRow, type OrderRow } from "../db/schema.ts";
+import { notifications, orderDiscounts, orderItems, orders, type NotificationChannel, type NotificationKind, type NotificationRow, type OrderRow } from "../db/schema.ts";
 import { sqlTimestamp } from "../orders/codes.ts";
 import { emailConfig, shopInfo, twilioConfig } from "./config.ts";
 import { sendEmail, type EmailConfig, type EmailMessage } from "./email.ts";
@@ -89,8 +89,11 @@ export async function notifyOrder(db: Database, orderId: number, kind: Notificat
       if (channel === "sms") {
         body = orderMessage(kind, order, notifier.shop);
       } else {
-        const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(orderItems.id);
-        body = JSON.stringify(orderEmail(kind as "placed" | "cancelled", { ...order, items }, notifier.shop));
+        const [items, discounts] = await Promise.all([
+          db.select().from(orderItems).where(eq(orderItems.orderId, orderId)).orderBy(orderItems.id),
+          db.select().from(orderDiscounts).where(eq(orderDiscounts.orderId, orderId)).orderBy(orderDiscounts.id),
+        ]);
+        body = JSON.stringify(orderEmail(kind as "placed" | "cancelled", { ...order, items, discounts }, notifier.shop));
       }
 
       const [queued] = await db

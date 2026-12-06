@@ -48,3 +48,11 @@
 .checkout-sms { display: flex !important; gap: 12px; align-items: flex-start; font-weight: 400 !important; padding: 14px; border-radius: 14px; border: 1px solid var(--line); cursor: pointer; }
 .checkout-sms input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--green); flex: none; }
 .checkout-sms small { display: block; color: var(--muted); }
+.checkout-deal { display: inline-block; margin: 4px 6px 0 0; padding: 2px 8px; border-radius: 999px; background: #31ff481f; color: #9dffaa; font-size: .75rem; font-style: normal; font-weight: 700; }
+.checkout-code { display: flex; gap: 8px; margin-top: 14px; }
+.checkout-code input { flex: 1; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #ffffff30; background: #0a0c0a; color: var(--white); font: inherit; text-transform: uppercase; }
+.checkout-code .button { min-height: 42px; cursor: pointer; font: inherit; font-weight: 700; }
+.checkout-discount { color: #9dffaa !important; }
+.checkout-ok { color: #9dffaa; margin: 8px 0 0; }
+.checkout-address { display: grid; gap: 10px; }
+.checkout-address-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }

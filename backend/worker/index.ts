@@ -7,6 +7,7 @@ import { getDb } from "../db/index.ts";
 import { checkoutConfig } from "../orders/config.ts";
 import { runOrderMaintenance } from "../payments/service.ts";
 import { retryNotifications } from "../notifications/service.ts";
+import { handleInventoryEmail } from "../inventory/inbound.ts";
 
 /** Bindings added by the Cloudflare Vite plugin at build time, on top of wrangler.jsonc's. */
 type WorkerEnv = Env & { ASSETS: Fetcher; IMAGES: ImagesBinding };
@@ -43,6 +44,14 @@ const worker = {
     }
 
     return handler.fetch(request, env, ctx);
+  },
+
+  /**
+   * Email Routing: inventory reports mailed to the shop's inventory address
+   * (e.g. a scheduled Modisoft report) are imported automatically.
+   */
+  async email(message: Parameters<typeof handleInventoryEmail>[0], _env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(handleInventoryEmail(message).catch((error) => console.error("Inventory email failed", error)));
   },
 
   /** Cron trigger (wrangler.jsonc): confirm late card payments, release unpaid holds, retry texts. */

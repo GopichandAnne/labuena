@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { NotificationRow, OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
 
-type Order = OrderRow & { items: OrderItemRow[]; texts: NotificationRow[] };
+type Order = OrderRow & { items: OrderItemRow[]; texts: NotificationRow[]; discounts: { id: number; name: string; amountCents: number }[] };
+
+function addressText(order: Order) {
+  const address = order.deliveryAddress;
+  return address ? [address.line1, address.line2, `${address.city}, ${address.state} ${address.zip}`].filter(Boolean).join(", ") : "";
+}
 
 const TEXT_LABELS: Record<NotificationRow["kind"], string> = { placed: "Received", ready: "Ready", cancelled: "Cancelled" };
 const CHANNEL_LABELS: Record<NotificationRow["channel"], string> = { sms: "Text", email: "Email" };
@@ -54,7 +59,7 @@ function PaymentBadge({ order }: { order: Order }) {
   if (order.paymentStatus === "refund_due") return <span className="order-badge is-alert">Refund due</span>;
   if (order.paymentStatus === "refunded") return <span className="order-badge">Refunded</span>;
   if (order.paymentStatus === "paid") return <span className="order-badge is-ok">Paid by card</span>;
-  if (order.paymentMethod === "pickup") return <span className="order-badge is-warn">Collect {format(order.totalCents)}</span>;
+  if (order.paymentMethod === "pickup") return <span className="order-badge is-warn">Collect {format(order.totalCents)}{order.fulfillment === "delivery" ? " at door" : ""}</span>;
   return <span className="order-badge">Awaiting card payment</span>;
 }
 
@@ -73,6 +78,12 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
         <h3 id={`order-${order.id}`}>{order.number}</h3>
         <PaymentBadge order={order} />
       </header>
+      {order.fulfillment === "delivery" && (
+        <p className="order-delivery">
+          <span className="order-badge is-delivery">Delivery{order.deliveryDistance != null ? ` · ${(order.deliveryDistance / 100).toFixed(1)} mi` : ""}</span>{" "}
+          <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(addressText(order))}`} target="_blank" rel="noreferrer">{addressText(order)}</a>
+        </p>
+      )}
       <p className="order-card__who">
         <b>{order.customerName}</b> · <a href={`tel:${order.customerPhone.replace(/\D/g, "")}`}>{order.customerPhone}</a>
         {order.customerEmail && <> · <a href={`mailto:${order.customerEmail}`}>{order.customerEmail}</a></>}
@@ -82,7 +93,7 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
         {order.status === "pending_payment" && order.expiresAt && <> · released {when(order.expiresAt)} if unpaid</>}
         {order.readyAt && order.status === "ready" && <> · ready {when(order.readyAt)}</>}
         {overdue && <b className="order-overdue"> · waiting over 3 days</b>}
-        {order.pickedUpAt && <> · picked up {when(order.pickedUpAt)}</>}
+        {order.pickedUpAt && <> · {order.fulfillment === "delivery" ? "delivered" : "picked up"} {when(order.pickedUpAt)}</>}
         {order.cancelledAt && <> · cancelled {when(order.cancelledAt)}{order.cancelReason ? ` (${order.cancelReason})` : ""}</>}
       </p>
       <ul className="order-card__items">
@@ -91,7 +102,13 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
         ))}
       </ul>
       {order.notes && <p className="order-card__notes">“{order.notes}”</p>}
-      <p className="order-card__total">Total {format(order.totalCents)} <small>incl. {format(order.taxCents)} tax</small></p>
+      {order.discounts.length > 0 && (
+        <p className="order-card__discounts">{order.discounts.map((discount) => `${discount.name} −${format(discount.amountCents)}`).join(" · ")}{order.promoCode ? ` (code ${order.promoCode})` : ""}</p>
+      )}
+      <p className="order-card__total">
+        Total {format(order.totalCents)}{" "}
+        <small>incl. {format(order.taxCents)} tax{order.deliveryFeeCents ? `, ${format(order.deliveryFeeCents)} delivery` : ""}</small>
+      </p>
       {order.transactionId && <p className="admin-muted">Authorize.net transaction {order.transactionId}</p>}
       <TextStatus order={order} />
 
@@ -100,21 +117,29 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
           <label className="admin-check">
             <input type="checkbox" checked={idChecked} onChange={(event) => setIdChecked(event.target.checked)} />
             <span>
-              I checked a valid photo ID: the customer is <b>21 or older</b> and the name matches <b>{order.customerName}</b>.
-              {order.paymentStatus === "unpaid" && <small>Collect {format(order.totalCents)} before handing over.</small>}
+              I checked a valid photo ID{order.fulfillment === "delivery" ? " at the door" : ""}: the customer is <b>21 or older</b> and the name matches <b>{order.customerName}</b>.
+              {order.paymentStatus === "unpaid" && <small>Collect {format(order.totalCents)} on the Modisoft terminal before handing over.</small>}
             </span>
           </label>
           <div className="admin-actions">
             <button className="admin-button admin-button--primary" type="button" disabled={!idChecked || busy} onClick={() => onAction(order, "picked_up", { idChecked: true })}>
-              Confirm pickup
+              {order.fulfillment === "delivery" ? "Confirm delivered" : "Confirm pickup"}
             </button>
             <button className="admin-button admin-button--quiet" type="button" onClick={() => { setHandingOver(false); setIdChecked(false); }}>Back</button>
           </div>
         </div>
       ) : (
         <div className="admin-actions">
-          {order.status === "placed" && <button className="admin-button admin-button--primary" type="button" disabled={busy} onClick={() => onAction(order, "ready")}>Mark ready</button>}
-          {(order.status === "placed" || order.status === "ready") && <button className="admin-button" type="button" disabled={busy} onClick={() => setHandingOver(true)}>Hand over…</button>}
+          {order.status === "placed" && (
+            <button className="admin-button admin-button--primary" type="button" disabled={busy} onClick={() => onAction(order, "ready")}>
+              {order.fulfillment === "delivery" ? "Out for delivery" : "Mark ready"}
+            </button>
+          )}
+          {(order.status === "placed" || order.status === "ready") && (
+            <button className="admin-button" type="button" disabled={busy} onClick={() => setHandingOver(true)}>
+              {order.fulfillment === "delivery" ? "Delivered…" : "Hand over…"}
+            </button>
+          )}
           {(order.status === "placed" || order.status === "ready" || order.status === "pending_payment") && <button className="admin-button admin-button--quiet" type="button" disabled={busy} onClick={cancel}>Cancel order</button>}
           {order.paymentStatus === "refund_due" && (
             <button className="admin-button" type="button" disabled={busy} onClick={() => window.confirm(`Mark ${order.number} as refunded? Refund transaction ${order.transactionId ?? ""} in Authorize.net first.`) && onAction(order, "refunded")}>
@@ -179,7 +204,7 @@ export default function OrdersAdmin() {
 
   const groups: { title: string; hint: string; list: Order[] }[] = [
     { title: "New", hint: "Pick these items and mark them ready.", list: orders.filter((order) => order.status === "placed") },
-    { title: "Ready for pickup", hint: "Check photo ID before handing over.", list: orders.filter((order) => order.status === "ready") },
+    { title: "Ready for pickup / out for delivery", hint: "Check photo ID before handing over, at the counter or at the door.", list: orders.filter((order) => order.status === "ready") },
     { title: "Awaiting card payment", hint: "Released automatically if not paid in 30 minutes.", list: orders.filter((order) => order.status === "pending_payment") },
   ];
   const refundsDue = orders.filter((order) => order.paymentStatus === "refund_due");

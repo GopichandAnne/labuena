@@ -27,3 +27,6 @@
 .order-text { padding: 2px 8px; border-radius: 999px; background: #ffffff10; }
 .order-text.is-sent { color: #9dffaa; }
 .order-text.is-failed, .order-text.is-opted_out { color: #ffd772; }
+.order-delivery { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: .9rem; }
+.order-badge.is-delivery { background: #5aa9ff26; color: #a8d2ff; }
+.order-card__discounts { color: #9dffaa; font-size: .85rem; }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { PricedCart } from "../../../backend/orders/cart.ts";
 import type { CustomerErrors } from "../../../backend/orders/customer.ts";
 import { cartItems, readStoredCart, writeStoredCart, type Cart } from "../catalog/cart-storage";
@@ -9,7 +9,19 @@ import { goToHostedPayment } from "../hosted-payment";
 import { SHOP_ADDRESS } from "../ShopChrome";
 
 type PaymentMethod = "card" | "pickup";
-type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean };
+type Fulfillment = "pickup" | "delivery";
+type DeliveryInfo = {
+  enabled: boolean;
+  radiusMiles: number;
+  feeCents: number;
+  freeOverCents: number | null;
+  minimumCents: number;
+  note: string;
+  categories: string[];
+};
+type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean; delivery: DeliveryInfo };
+type Address = { line1: string; line2: string; city: string; zip: string };
+type AddressCheck = { state: "idle" | "checking" | "ok" | "error"; message: string };
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 const format = (cents: number) => money.format(cents / 100);
@@ -17,19 +29,25 @@ const format = (cents: number) => money.format(cents / 100);
 export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
   const [cart, setCart] = useState<Cart | null>(null);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const [fulfillment, setFulfillment] = useState<Fulfillment>("pickup");
+  const [code, setCode] = useState("");
+  const [appliedCodeInput, setAppliedCodeInput] = useState("");
+  const [address, setAddress] = useState<Address>({ line1: "", line2: "", city: "Austin", zip: "" });
+  const [addressCheck, setAddressCheck] = useState<AddressCheck>({ state: "idle", message: "" });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
   const [fieldErrors, setFieldErrors] = useState<CustomerErrors>({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const lastChecked = useRef("");
 
-  const loadQuote = useCallback(async (current: Cart) => {
+  const loadQuote = useCallback(async (current: Cart, options: { fulfillment: Fulfillment; code: string }) => {
     setError("");
     if (Object.keys(current).length === 0) return setQuote(null);
     try {
       const response = await fetch("/api/checkout/quote", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: cartItems(current) }),
+        body: JSON.stringify({ items: cartItems(current), fulfillment: options.fulfillment, code: options.code || null }),
       });
       const body = (await response.json()) as Quote & { error?: string };
       if (!response.ok) throw new Error(body.error ?? "Checkout isn't available right now.");
@@ -45,13 +63,23 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
     // The cart is in the browser, so it can only be read after hydration.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCart(stored);
-    void loadQuote(stored);
+    void loadQuote(stored, { fulfillment: "pickup", code: "" });
   }, [loadQuote]);
 
   function updateCart(next: Cart) {
     setCart(next);
     writeStoredCart(next);
-    void loadQuote(next);
+    void loadQuote(next, { fulfillment, code: appliedCodeInput });
+  }
+
+  function chooseFulfillment(next: Fulfillment) {
+    setFulfillment(next);
+    if (cart) void loadQuote(cart, { fulfillment: next, code: appliedCodeInput });
+  }
+
+  function applyCode() {
+    setAppliedCodeInput(code.trim());
+    if (cart) void loadQuote(cart, { fulfillment, code: code.trim() });
   }
 
   /** Removes unavailable items and lowers quantities to what's left. */
@@ -63,6 +91,21 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
       else delete next[problem.sku];
     }
     updateCart(next);
+  }
+
+  async function checkAddress() {
+    const key = JSON.stringify(address);
+    if (!address.line1 || !/^\d{5}$/.test(address.zip) || key === lastChecked.current) return;
+    lastChecked.current = key;
+    setAddressCheck({ state: "checking", message: "Checking the address…" });
+    const response = await fetch("/api/checkout/delivery-check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ address: { ...address, state: "TX" } }),
+    }).catch(() => null);
+    const body = (await response?.json().catch(() => ({}))) as { ok?: boolean; message?: string; distanceMiles?: number; matchedAddress?: string } | undefined;
+    if (body?.ok) setAddressCheck({ state: "ok", message: `${body.distanceMiles!.toFixed(1)} miles from the shop. We deliver there.` });
+    else setAddressCheck({ state: "error", message: body?.message ?? "We couldn't check that address. Try again." });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -79,6 +122,9 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
         body: JSON.stringify({
           items: cartItems(cart),
           paymentMethod,
+          fulfillment,
+          code: appliedCodeInput || null,
+          address: fulfillment === "delivery" ? { ...address, state: "TX" } : undefined,
           expectedTotalCents: quote.cart.totalCents,
           customer: {
             name: form.get("name"),
@@ -93,12 +139,14 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
       const body = (await response.json().catch(() => ({}))) as {
         error?: string;
         fieldErrors?: CustomerErrors;
+        addressErrors?: Record<string, string>;
         cart?: PricedCart;
         orderUrl?: string;
         payment?: { formUrl: string; token: string };
       };
       const updatedCart = body.cart;
       if (response.status === 409 && updatedCart) setQuote((current) => (current ? { ...current, cart: updatedCart } : current));
+      if (body.addressErrors) setAddressCheck({ state: "error", message: Object.values(body.addressErrors)[0] });
       if (!response.ok) {
         setFieldErrors(body.fieldErrors ?? {});
         throw new Error(body.error ?? "Your order couldn't be placed. Please try again.");
@@ -124,8 +172,13 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
   }
   if (!quote) return error ? <p className="checkout-error" role="alert">{error}</p> : <p className="checkout-muted">Checking prices and stock…</p>;
 
-  const { lines, problems, subtotalCents, taxCents, totalCents } = quote.cart;
+  const { lines, problems, blockers, subtotalCents, discounts, deliveryFeeCents, taxCents, totalCents } = quote.cart;
   const noPayment = quote.paymentMethods.length === 0;
+  const isDelivery = fulfillment === "delivery";
+  const deliveryInfo = quote.delivery;
+  const dealsBySku = new Map<string, string[]>();
+  for (const discount of discounts) for (const sku of discount.skus) dealsBySku.set(sku, [...(dealsBySku.get(sku) ?? []), discount.name]);
+  const addressReady = !isDelivery || addressCheck.state === "ok";
 
   return (
     <div className="checkout-grid">
@@ -133,11 +186,11 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
         <h2 id="summary-title">Your order</h2>
         {problems.length > 0 && (
           <div className="checkout-problems" role="alert">
-            <p>Some items changed since you added them:</p>
+            <p>Some items can’t be ordered as they are:</p>
             <ul>
               {problems.map((problem) => <li key={problem.sku}><b>{problem.name ?? problem.sku}</b>: {problem.message}</li>)}
             </ul>
-            <button type="button" className="button button--glass" onClick={acceptChanges}>Update my cart</button>
+            <button type="button" className="button button--glass" onClick={acceptChanges}>Remove them from my cart</button>
           </div>
         )}
         <ul className="checkout-lines">
@@ -148,16 +201,32 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
                 {line.brand && <small>{line.brand}</small>}
                 <p>{line.name}</p>
                 <span>{line.quantity} × {format(line.unitPriceCents)}</span>
+                {dealsBySku.get(line.sku)?.map((deal) => <em key={deal} className="checkout-deal">{deal}</em>)}
               </div>
               <strong>{format(line.lineTotalCents)}</strong>
             </li>
           ))}
         </ul>
+
+        <div className="checkout-code">
+          <label htmlFor="promo-code" className="sr-only">Promo code</label>
+          <input id="promo-code" value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} placeholder="Promo code" maxLength={20}
+            onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); applyCode(); } }} />
+          <button type="button" className="button button--glass" onClick={applyCode} disabled={!code.trim()}>Apply</button>
+        </div>
+        {quote.cart.appliedCode && <p className="checkout-ok">Code {quote.cart.appliedCode} applied.</p>}
+        {quote.cart.codeMessage && <p className="checkout-error">{quote.cart.codeMessage}</p>}
+
         <dl className="checkout-totals">
           <div><dt>Subtotal</dt><dd>{format(subtotalCents)}</dd></div>
+          {discounts.map((discount) => (
+            <div key={discount.promotionId} className="checkout-discount"><dt>{discount.name}</dt><dd>−{format(discount.amountCents)}</dd></div>
+          ))}
+          {isDelivery && <div><dt>Delivery</dt><dd>{deliveryFeeCents ? format(deliveryFeeCents) : "Free"}</dd></div>}
           <div><dt>Sales tax ({taxPercent}%)</dt><dd>{format(taxCents)}</dd></div>
           <div className="checkout-total"><dt>Total</dt><dd>{format(totalCents)}</dd></div>
         </dl>
+        {blockers.map((blocker) => <p key={blocker} className="checkout-error" role="alert">{blocker}</p>)}
         <a className="checkout-link" href="/catalog">← Keep shopping</a>
       </section>
 
@@ -171,10 +240,61 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
           if (fieldErrors[name]) setFieldErrors((current) => ({ ...current, [name]: undefined }));
         }}
       >
-        <h2>Pickup details</h2>
-        <p className="checkout-muted">Pick up at {SHOP_ADDRESS}. We’ll call if anything’s wrong with your order.</p>
+        <fieldset>
+          <legend>How do you want it?</legend>
+          <label className="checkout-choice">
+            <input type="radio" name="fulfillment" checked={!isDelivery} onChange={() => chooseFulfillment("pickup")} />
+            <span><b>Pickup</b><small>At {SHOP_ADDRESS}.</small></span>
+          </label>
+          {deliveryInfo.enabled && (
+            <label className="checkout-choice">
+              <input type="radio" name="fulfillment" checked={isDelivery} onChange={() => chooseFulfillment("delivery")} />
+              <span>
+                <b>Delivery</b>
+                <small>
+                  Within {deliveryInfo.radiusMiles} miles of the shop · {deliveryInfo.feeCents ? format(deliveryInfo.feeCents) : "free"}
+                  {deliveryInfo.freeOverCents && deliveryInfo.feeCents ? `, free over ${format(deliveryInfo.freeOverCents)}` : ""}
+                  {deliveryInfo.minimumCents ? ` · ${format(deliveryInfo.minimumCents)} minimum` : ""}.
+                  {" "}Delivered: {deliveryInfo.categories.join(", ") || "none"}; everything else is pickup only.
+                  {deliveryInfo.note && <> {deliveryInfo.note}</>}
+                </small>
+              </span>
+            </label>
+          )}
+        </fieldset>
+
+        {isDelivery && (
+          <fieldset className="checkout-address" onBlur={() => void checkAddress()}>
+            <legend>Delivery address</legend>
+            <label>
+              Street address
+              <input name="line1" autoComplete="address-line1" value={address.line1} onChange={(event) => setAddress({ ...address, line1: event.target.value })} aria-invalid={addressCheck.state === "error"} />
+            </label>
+            <label>
+              Apt, suite, gate code <span className="checkout-optional">optional</span>
+              <input name="line2" autoComplete="address-line2" value={address.line2} onChange={(event) => setAddress({ ...address, line2: event.target.value })} />
+            </label>
+            <div className="checkout-address-row">
+              <label>
+                City
+                <input name="city" autoComplete="address-level2" value={address.city} onChange={(event) => setAddress({ ...address, city: event.target.value })} />
+              </label>
+              <label>
+                ZIP
+                <input name="zip" inputMode="numeric" autoComplete="postal-code" maxLength={5} value={address.zip} onChange={(event) => setAddress({ ...address, zip: event.target.value.replace(/\D/g, "") })} />
+              </label>
+            </div>
+            {addressCheck.state !== "idle" && (
+              <p className={addressCheck.state === "ok" ? "checkout-ok" : addressCheck.state === "error" ? "checkout-error" : "checkout-muted"} role="status">
+                {addressCheck.message}
+              </p>
+            )}
+          </fieldset>
+        )}
+
+        <h2>Your details</h2>
         <label>
-          Name of the person picking up
+          {isDelivery ? "Name of the person receiving the order" : "Name of the person picking up"}
           <input name="name" autoComplete="name" required maxLength={80} aria-invalid={!!fieldErrors.name} />
           {fieldErrors.name && <small className="checkout-field-error">{fieldErrors.name}</small>}
         </label>
@@ -199,13 +319,16 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
           {quote.paymentMethods.includes("card") && (
             <label className="checkout-choice">
               <input type="radio" name="paymentMethod" checked={paymentMethod === "card"} onChange={() => setPaymentMethod("card")} />
-              <span><b>Pay now by card</b><small>On our payment provider’s secure page. Your order is ready faster.</small></span>
+              <span><b>Pay now by card</b><small>On our payment provider’s secure page.</small></span>
             </label>
           )}
           {quote.paymentMethods.includes("pickup") && (
             <label className="checkout-choice">
               <input type="radio" name="paymentMethod" checked={paymentMethod === "pickup"} onChange={() => setPaymentMethod("pickup")} />
-              <span><b>Pay at pickup</b><small>Cash or card in the shop.</small></span>
+              <span>
+                <b>{isDelivery ? "Pay on delivery" : "Pay at pickup"}</b>
+                <small>{isDelivery ? "Card or cash when we hand it to you." : "Card or cash in the shop."}</small>
+              </span>
             </label>
           )}
         </fieldset>
@@ -214,7 +337,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
           <label className="checkout-sms">
             <input type="checkbox" name="smsOptIn" />
             <span>
-              Text me about this order: when it’s received and when it’s ready for pickup.
+              Text me about this order: when it’s received and when it’s {isDelivery ? "on the way" : "ready for pickup"}.
               <small>Order updates only, no marketing. Msg &amp; data rates may apply. Reply STOP to opt out.</small>
             </span>
           </label>
@@ -222,14 +345,21 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
 
         <label className="checkout-age">
           <input type="checkbox" name="ageConfirmed" required aria-invalid={!!fieldErrors.ageConfirmed} />
-          <span>I’m 21 or older and will show a valid government-issued photo ID when I pick up. The ID must match the name on the order.</span>
+          <span>
+            I’m 21 or older and will show a valid government-issued photo ID {isDelivery ? "to the driver at delivery. The order is only handed to the person named on it" : "when I pick up. The ID must match the name on the order"}.
+          </span>
         </label>
         {fieldErrors.ageConfirmed && <small className="checkout-field-error">{fieldErrors.ageConfirmed}</small>}
 
         {error && <p className="checkout-error" role="alert">{error}</p>}
-        <button className="button button--primary checkout-submit" type="submit" disabled={submitting || lines.length === 0 || problems.length > 0 || noPayment || !paymentMethod}>
+        <button
+          className="button button--primary checkout-submit"
+          type="submit"
+          disabled={submitting || lines.length === 0 || problems.length > 0 || blockers.length > 0 || noPayment || !paymentMethod || !addressReady}
+        >
           {submitting ? "Placing order…" : paymentMethod === "card" ? `Continue to payment · ${format(totalCents)}` : `Place order · ${format(totalCents)}`}
         </button>
+        {isDelivery && !addressReady && <small className="checkout-muted">Enter a delivery address within {deliveryInfo.radiusMiles} miles to continue.</small>}
         {problems.length > 0 && <small className="checkout-muted">Update your cart above to continue.</small>}
       </form>
     </div>

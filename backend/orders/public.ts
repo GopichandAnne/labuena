@@ -11,6 +11,10 @@ export function publicOrder(order: OrderWithItems) {
     customerName: order.customerName,
     customerPhone: order.customerPhone.replace(/\d{3}-/, "***-"),
     items: order.items.map(({ sku, name, unitPriceCents, quantity }) => ({ sku, name, unitPriceCents, quantity })),
+    fulfillment: order.fulfillment,
+    deliveryAddress: order.deliveryAddress,
+    deliveryFeeCents: order.deliveryFeeCents,
+    discounts: order.discounts.map(({ name, amountCents }) => ({ name, amountCents })),
     subtotalCents: order.subtotalCents,
     taxCents: order.taxCents,
     totalCents: order.totalCents,
@@ -26,8 +30,8 @@ export function publicOrder(order: OrderWithItems) {
 export type PublicOrder = ReturnType<typeof publicOrder>;
 
 /** Rate limit on placing orders, keyed by client IP. Allows the request if the binding isn't configured. */
-export async function allowOrderAttempt(request: Request): Promise<boolean> {
+export async function allowOrderAttempt(request: Request, scope: "order" | "address" = "order"): Promise<boolean> {
   const limiter = (env as { ORDER_LIMITER?: RateLimit }).ORDER_LIMITER;
   if (!limiter) return true;
-  return (await limiter.limit({ key: `order:${request.headers.get("cf-connecting-ip") ?? "local"}` })).success;
+  return (await limiter.limit({ key: `${scope}:${request.headers.get("cf-connecting-ip") ?? "local"}` })).success;
 }

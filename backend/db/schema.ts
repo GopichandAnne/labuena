@@ -44,6 +44,12 @@ export const inventorySyncs = sqliteTable("inventory_syncs", {
   fileName: text("file_name").notNull(),
   /** "full": products missing from the file were hidden. "partial": they were left alone. */
   mode: text("mode", { enum: ["full", "partial"] }).notNull(),
+  /** upload: from the admin page; email: an emailed report; api: the import URL. */
+  source: text("source", { enum: ["upload", "email", "api"] }).notNull().default("upload"),
+  /** applied, or held for review (with the reason in note and the file in R2 at fileKey). */
+  status: text("status", { enum: ["applied", "held", "dismissed"] }).notNull().default("applied"),
+  note: text("note"),
+  fileKey: text("file_key"),
   rowCount: integer("row_count").notNull(),
   added: integer("added").notNull(),
   updated: integer("updated").notNull(),
@@ -81,6 +87,15 @@ export const orders = sqliteTable(
     notes: text("notes"),
     /** The customer agreed to texts about this order. */
     smsOptIn: integer("sms_opt_in", { mode: "boolean" }).notNull().default(false),
+    fulfillment: text("fulfillment", { enum: ["pickup", "delivery"] }).notNull().default("pickup"),
+    /** JSON: { line1, line2, city, state, zip } for delivery orders. */
+    deliveryAddress: text("delivery_address", { mode: "json" }).$type<DeliveryAddress>(),
+    /** Straight-line distance from the shop in hundredths of a mile. */
+    deliveryDistance: integer("delivery_distance"),
+    deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
+    /** Total of all promotion discounts. Totals: subtotal - discount + delivery fee + tax. */
+    discountCents: integer("discount_cents").notNull().default(0),
+    promoCode: text("promo_code"),
     subtotalCents: integer("subtotal_cents").notNull(),
     taxCents: integer("tax_cents").notNull(),
     totalCents: integer("total_cents").notNull(),
@@ -152,3 +167,75 @@ export type NotificationRow = typeof notifications.$inferSelect;
 
 export type OrderRow = typeof orders.$inferSelect;
 export type OrderItemRow = typeof orderItems.$inferSelect;
+
+export type DeliveryAddress = { line1: string; line2: string | null; city: string; state: string; zip: string };
+
+/** Promotion discounts applied to an order, as they were when ordered. */
+export const orderDiscounts = sqliteTable("order_discounts", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  orderId: integer("order_id").notNull().references(() => orders.id),
+  /** The promotion it came from (no foreign key, so promotions can be deleted later). */
+  promotionId: integer("promotion_id"),
+  name: text("name").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+});
+
+export const PROMOTION_TYPES = ["percent_off", "amount_off", "sale_price", "bundle", "buy_get", "order_off"] as const;
+export type PromotionType = (typeof PROMOTION_TYPES)[number];
+
+/**
+ * Deals the shop runs. Item deals apply to matching products automatically
+ * (or with a code); "order_off" takes money off the whole order.
+ *
+ * - percent_off: percent off each unit
+ * - amount_off: amountCents off each unit
+ * - sale_price: each unit sells for amountCents
+ * - bundle: any `quantity` matching units for amountCents ("2 for $40")
+ * - buy_get: buy `quantity`, get `getQuantity` more at `percent` off (100 = free)
+ * - order_off: amountCents or percent off the order, with an optional minimum
+ */
+export const promotions = sqliteTable("promotions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull(),
+  type: text("type", { enum: PROMOTION_TYPES }).notNull(),
+  percent: integer("percent"),
+  amountCents: integer("amount_cents"),
+  quantity: integer("quantity"),
+  getQuantity: integer("get_quantity"),
+  appliesTo: text("applies_to", { enum: ["all", "categories", "brands", "products"] }).notNull().default("all"),
+  /** Category IDs, brand names or SKUs, depending on appliesTo. */
+  targets: text("targets", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
+  /** When set, the deal only applies after the customer enters this code. */
+  code: text("code"),
+  minSubtotalCents: integer("min_subtotal_cents"),
+  /** "YYYY-MM-DD HH:MM:SS" UTC, or null for open-ended. */
+  startsAt: text("starts_at"),
+  endsAt: text("ends_at"),
+  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type PromotionRow = typeof promotions.$inferSelect;
+
+/** Shop settings edited in /admin/settings (delivery, automatic imports). Values are JSON. */
+export const settings = sqliteTable("settings", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" }).notNull(),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+/**
+ * How POS departments (e.g. Modisoft's "VAPE", "LOTTERY") map to site
+ * categories. A null category means items in that department aren't listed online.
+ */
+export const departmentMappings = sqliteTable("department_mappings", {
+  /** Normalized department name (see headerKey). */
+  department: text("department").primaryKey(),
+  /** The department as it appeared in the file. */
+  label: text("label").notNull(),
+  categoryId: text("category_id"),
+  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+});
+
+export type DepartmentMappingRow = typeof departmentMappings.$inferSelect;

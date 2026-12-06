@@ -122,3 +122,14 @@
 .admin-tabs { display: flex; gap: 6px; margin-top: 14px; }
 .admin-tabs a { padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); text-decoration: none; font-weight: 600; color: var(--muted); }
 .admin-tabs a[aria-current=page] { border-color: var(--green); color: var(--white); background: #31ff4814; }
+
+.admin-held { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+.admin-held p { margin: 4px 0 0; }
+.admin-held .admin-actions { margin: 0; }
+.admin-mapper { margin: 14px 0; padding: 14px; border-radius: 14px; border: 1px solid #ffc54266; background: #ffc5420a; }
+.admin-mapper h4 { margin: 0 0 6px; }
+.admin-mapper select { min-height: 36px; border-radius: 8px; background: #0a0c0a; color: var(--white); border: 1px solid #ffffff30; padding: 0 8px; font: inherit; }
+.admin-mapper .admin-button { margin-top: 10px; }
+.admin-select { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #ffffff30; background: #0a0c0a; color: var(--white); font: inherit; }
+.admin-table .admin-select { min-height: 36px; }
+.admin-add-mapping { margin-top: 14px; }

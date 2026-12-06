@@ -171,6 +171,7 @@ function fakeProviders(...emailResponses) {
 const receiptOrder = {
   number: "HS-7K3D9Q", token: "tok", customerName: "Sam <b>Rivera</b>", paymentMethod: "card", paymentStatus: "paid",
   subtotalCents: 4998, taxCents: 412, totalCents: 5410, transactionId: "60123", createdAt: "2026-12-05 23:20:00",
+  fulfillment: "pickup", deliveryAddress: null, deliveryFeeCents: 0, discounts: [],
   items: [{ name: "Geek Bar Pulse · Miami Mint", quantity: 2, unitPriceCents: 2499 }],
 };
 

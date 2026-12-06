@@ -7,6 +7,7 @@ export type MessageOrder = {
   paymentMethod: "card" | "pickup";
   paymentStatus: string;
   totalCents: number;
+  fulfillment: "pickup" | "delivery";
 };
 
 export type ShopInfo = { name: string; address: string; phone: string; siteUrl: string | null };
@@ -22,8 +23,12 @@ export function orderMessage(kind: NotificationKind, order: MessageOrder, shop: 
   const link = shop.siteUrl ? ` ${shop.siteUrl.replace(/\/$/, "")}/orders/${order.token}` : "";
   switch (kind) {
     case "placed":
-      return `${shop.name}: we got order ${order.number}. We'll text you when it's ready for pickup.${link} Reply STOP to opt out.`;
+      return `${shop.name}: we got order ${order.number}. We'll text you when it's ${order.fulfillment === "delivery" ? "on the way" : "ready for pickup"}.${link} Reply STOP to opt out.`;
     case "ready": {
+      if (order.fulfillment === "delivery") {
+        const pay = order.paymentStatus === "paid" ? "" : ` Total ${money(order.totalCents)}, card or cash at the door.`;
+        return `${shop.name}: order ${order.number} is on the way. Have a photo ID showing you're 21+ ready; we can only hand it to the person named on the order.${pay} Reply STOP to opt out.`;
+      }
       const pay = order.paymentStatus === "paid" ? "" : ` Total ${money(order.totalCents)}, pay at pickup.`;
       return `${shop.name}: order ${order.number} is ready for pickup at ${shop.address}. Bring a photo ID showing you're 21+.${pay} Reply STOP to opt out.`;
     }

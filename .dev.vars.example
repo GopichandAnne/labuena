@@ -2,9 +2,9 @@
 # Password for /admin (inventory sync and photo uploads). Use 12+ characters.
 ADMIN_PASSWORD=change-me-local-only
 
-# Authorize.net sandbox credentials (Account → Settings → API Credentials & Keys
-# in your sandbox account at sandbox.authorize.net). Leave blank to offer only
-# "pay at pickup".
+# Online card payments: leave blank (customers pay in person on the Modisoft
+# terminal). Fill in only with Authorize.net gateway keys issued on your
+# Modisoft/Paycue merchant account, or sandbox keys for testing.
 AUTHNET_API_LOGIN_ID=
 AUTHNET_TRANSACTION_KEY=
 # Signature Key, for verifying webhooks (same page). Optional.
@@ -18,3 +18,6 @@ TWILIO_AUTH_TOKEN=
 
 # Resend, for email receipts (resend.com → API Keys). Also set EMAIL_FROM.
 RESEND_API_KEY=
+
+# Secret for the automatic inventory import URL (24+ random characters). Optional.
+INVENTORY_IMPORT_TOKEN=

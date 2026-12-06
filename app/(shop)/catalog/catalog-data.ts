@@ -22,6 +22,10 @@ export type CatalogProduct = {
   /** Units on hand, or undefined when stock isn't tracked. */
   stock?: number;
   tags?: string[];
+  /** Labels of live deals on this product, e.g. "20% off", "2 for $40". */
+  deals?: string[];
+  /** The single-unit price after a simple deal, when lower than priceCents. */
+  salePriceCents?: number;
 };
 
 /** Up to this many units on hand shows "Only N left". */

@@ -1,0 +1,26 @@
+.promo-form { display: grid; gap: 16px; }
+.promo-form fieldset { border: 0; padding: 0; margin: 0; }
+.promo-form legend { font-weight: 700; margin-bottom: 8px; }
+.promo-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.promo-types legend { grid-column: 1 / -1; }
+.promo-types label { display: grid; gap: 2px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); cursor: pointer; }
+.promo-types label.is-selected, .promo-segments label.is-selected { border-color: var(--green); background: #31ff4810; }
+.promo-types input, .promo-segments input { position: absolute; opacity: 0; pointer-events: none; }
+.promo-types small { color: var(--muted); }
+.promo-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.promo-segments { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.promo-segments label { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); cursor: pointer; }
+.promo-chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 220px; overflow: auto; }
+.promo-chips label { display: flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); cursor: pointer; }
+.promo-search { width: 100%; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #ffffff30; background: #0a0c0a; color: var(--white); font: inherit; }
+.promo-results { list-style: none; padding: 0; margin: 8px 0; max-height: 240px; overflow: auto; display: grid; gap: 4px; }
+.promo-results label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.promo-error { color: #ffb3b3; font-weight: 500; }
+.promo-preview { margin: 0; padding: 12px 14px; border-radius: 12px; background: #31ff480d; border: 1px solid #31ff4840; }
+.promo-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.promo-list > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; padding: 14px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--line); }
+.promo-list small { display: block; color: var(--muted); margin-top: 4px; }
+.promo-list .admin-actions { margin: 0; }
+.promo-status { display: inline-block; margin-right: 8px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #ffffff14; }
+.promo-status.is-live { background: #31ff4826; color: #9dffaa; }
+.promo-status.is-scheduled { background: #ffc54226; color: #ffd772; }

@@ -1,5 +1,5 @@
 import { catalogCategories, findCategory } from "../../app/(shop)/catalog/catalog-data.ts";
-import { INVENTORY_COLUMNS, columnForHeader, type InventoryField } from "./columns.ts";
+import { INVENTORY_COLUMNS, columnForHeader, headerKey, type InventoryField } from "./columns.ts";
 
 /** A spreadsheet cell as sent from the browser. Dates arrive as ISO strings. */
 export type Cell = string | number | boolean | null;
@@ -30,6 +30,12 @@ export type InventoryRow = {
 
 export type ParsedSheet = {
   rows: InventoryRow[];
+  /** Rows skipped because their department is mapped to "don't list online", by department. */
+  skipped: { department: string; count: number }[];
+  /** Departments that match no category or mapping, with how many rows use each. */
+  unmappedDepartments: { department: string; count: number }[];
+  /** SKUs of rows that had errors (so a full sync doesn't hide those products). */
+  errorSkus: string[];
   issues: InventoryIssue[];
   /** Headers that were recognized, by field. */
   columns: Partial<Record<InventoryField, string>>;
@@ -126,9 +132,19 @@ export function parseTags(cell: Cell): string[] {
  * read-excel-file or the CSV parser) into validated rows plus a list of
  * problems. A sheet with any "error" issue must not be applied.
  */
-export function parseInventorySheet(matrix: Cell[][]): ParsedSheet {
+export type SheetOptions = {
+  /**
+   * POS department -> category ID, or null for "don't list online". Keys are
+   * normalized with headerKey. Used when the Category column isn't a known category.
+   */
+  departments?: Map<string, string | null>;
+};
+
+export function parseInventorySheet(matrix: Cell[][], options: SheetOptions = {}): ParsedSheet {
   const issues: InventoryIssue[] = [];
-  const result: ParsedSheet = { rows: [], issues, columns: {}, ignoredColumns: [] };
+  const result: ParsedSheet = { rows: [], skipped: [], unmappedDepartments: [], errorSkus: [], issues, columns: {}, ignoredColumns: [] };
+  const skippedCounts = new Map<string, number>();
+  const unmappedCounts = new Map<string, number>();
 
   const headerIndex = findHeaderRow(matrix);
   if (headerIndex < 0) {
@@ -157,6 +173,14 @@ export function parseInventorySheet(matrix: Cell[][]): ParsedSheet {
       result.columns[column.field] = header;
     }
   });
+
+  // A POS export may have only a "Description" column for the product name.
+  if (!fieldIndex.has("name") && fieldIndex.has("description")) {
+    fieldIndex.set("name", fieldIndex.get("description")!);
+    fieldIndex.delete("description");
+    result.columns.name = result.columns.description;
+    delete result.columns.description;
+  }
 
   const missing = INVENTORY_COLUMNS.filter((column) => column.required && !fieldIndex.has(column.field));
   if (missing.length) {
@@ -201,9 +225,21 @@ export function parseInventorySheet(matrix: Cell[][]): ParsedSheet {
     else if (name.length > MAX_NAME) fail("Name", `Name is longer than ${MAX_NAME} characters.`);
 
     const categoryText = text(cell("category"));
-    const category = categoryText ? findCategory(categoryText) : undefined;
+    let category = categoryText ? findCategory(categoryText) : undefined;
+    if (categoryText && !category && options.departments?.has(headerKey(categoryText))) {
+      const mapped = options.departments.get(headerKey(categoryText));
+      if (mapped === null) {
+        // This department isn't sold online: skip the row quietly.
+        skippedCounts.set(categoryText, (skippedCounts.get(categoryText) ?? 0) + 1);
+        return;
+      }
+      category = catalogCategories.find((candidate) => candidate.id === mapped);
+    }
     if (!categoryText) fail("Category", `Category is empty. Use one of: ${categoryNames}.`);
-    else if (!category) fail("Category", `Unknown category "${categoryText}". Use one of: ${categoryNames}.`);
+    else if (!category) {
+      unmappedCounts.set(categoryText, (unmappedCounts.get(categoryText) ?? 0) + 1);
+      fail("Category", `Unknown category "${categoryText}". Use one of: ${categoryNames}, or map this department to a category.`);
+    }
 
     const price = parsePrice(cell("price"));
     if (price.error) fail("Price", price.error);
@@ -223,7 +259,10 @@ export function parseInventorySheet(matrix: Cell[][]): ParsedSheet {
 
     for (const issue of rowIssues) issue.sku = sku || undefined;
     issues.push(...rowIssues);
-    if (rowIssues.some((issue) => issue.level === "error") || !category) return;
+    if (rowIssues.some((issue) => issue.level === "error") || !category) {
+      if (sku) result.errorSkus.push(sku);
+      return;
+    }
 
     result.rows.push({
       row,
@@ -239,6 +278,9 @@ export function parseInventorySheet(matrix: Cell[][]): ParsedSheet {
       tags: parseTags(cell("tags")),
     });
   });
+
+  result.skipped = [...skippedCounts].map(([department, count]) => ({ department, count }));
+  result.unmappedDepartments = [...unmappedCounts].map(([department, count]) => ({ department, count })).sort((a, b) => b.count - a.count);
 
   if (result.rows.length === 0 && !issues.some((issue) => issue.level === "error")) {
     issues.push({ level: "error", message: "The sheet has no products under the header row." });

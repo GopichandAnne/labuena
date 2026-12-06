@@ -18,7 +18,11 @@ type SheetState = {
   fileName: string;
   cells: Cell[][];
   preview: SyncPreview | null;
+  /** When reviewing an automatic import that was held. */
+  heldImportId?: number | null;
 };
+
+type CategoryOption = { id: string; name: string };
 
 type Upload = { id: number; name: string; status: "working" | "done" | "error"; message?: string };
 
@@ -135,11 +139,67 @@ function IssueList({ issues, total }: { issues: InventoryIssue[]; total: number 
   );
 }
 
-function PreviewPanel({ preview, applying, onApply, onCancel }: {
+function DepartmentMapper({ departments, onSaved }: { departments: SyncPreview["unmappedDepartments"]; onSaved: () => void }) {
+  const [choices, setChoices] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const ready = departments.every(({ department }) => choices[department] !== undefined && choices[department] !== "");
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    try {
+      await api("/api/admin/departments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          mappings: departments.map(({ department }) => ({ department, categoryId: choices[department] === "none" ? null : choices[department] })),
+        }),
+      });
+      onSaved();
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="admin-mapper">
+      <h4>Map your POS departments</h4>
+      <p className="admin-muted">These departments aren’t site categories yet. Choose where each one goes; this is remembered for future imports.</p>
+      <table className="admin-table">
+        <thead><tr><th>Department</th><th>Items</th><th>Show online as</th></tr></thead>
+        <tbody>
+          {departments.map(({ department, count }) => (
+            <tr key={department}>
+              <td><b>{department}</b></td>
+              <td>{count}</td>
+              <td>
+                <select value={choices[department] ?? ""} onChange={(event) => setChoices({ ...choices, [department]: event.target.value })}>
+                  <option value="" disabled>Choose…</option>
+                  {catalogCategories.map((category: CategoryOption) => <option key={category.id} value={category.id}>{category.name}</option>)}
+                  <option value="none">Don’t list online</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {error && <p className="admin-alert admin-alert--error">{error}</p>}
+      <button className="admin-button admin-button--primary" type="button" disabled={!ready || saving} onClick={save}>
+        {saving ? "Saving…" : "Save and check again"}
+      </button>
+    </div>
+  );
+}
+
+function PreviewPanel({ preview, applying, onApply, onCancel, onMappingsSaved }: {
   preview: SyncPreview;
   applying: boolean;
   onApply: () => void;
   onCancel: () => void;
+  onMappingsSaved: () => void;
 }) {
   const { counts } = preview;
   const changeCount = counts.added + counts.updated + counts.hidden;
@@ -161,6 +221,10 @@ function PreviewPanel({ preview, applying, onApply, onCancel }: {
         <p className="admin-alert admin-alert--error" role="alert">
           Fix the {plural(counts.errors, "problem")} below in your spreadsheet, then upload it again. Nothing has been changed.
         </p>
+      )}
+      {preview.unmappedDepartments.length > 0 && <DepartmentMapper departments={preview.unmappedDepartments} onSaved={onMappingsSaved} />}
+      {preview.skipped.length > 0 && (
+        <p className="admin-muted">Not listed online (by your department mapping): {preview.skipped.map(({ department, count }) => `${department} (${count})`).join(", ")}.</p>
       )}
       {preview.ignoredColumns.length > 0 && (
         <p className="admin-muted">Ignored columns (not used by the shop): {preview.ignoredColumns.join(", ")}.</p>
@@ -294,7 +358,7 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
       const preview = await api<SyncPreview>("/api/admin/inventory/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fileName: nextSheet.fileName, fullSync: nextFullSync, cells: nextSheet.cells }),
+        body: JSON.stringify({ fileName: nextSheet.fileName, fullSync: nextFullSync, cells: nextSheet.cells, heldImportId: nextSheet.heldImportId ?? null }),
       });
       setSheet({ ...nextSheet, preview });
     } catch (error) {
@@ -319,6 +383,30 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
     }
   }
 
+  async function reviewHeld(id: number) {
+    setResult(null);
+    setSyncError("");
+    setBusy("reading");
+    try {
+      const held = await api<{ fileName: string; cells: Cell[][] }>(`/api/admin/inventory/imports/${id}`);
+      await check({ fileName: held.fileName, cells: held.cells, heldImportId: id }, fullSync);
+      document.getElementById("sync-title")?.scrollIntoView({ behavior: "smooth" });
+    } catch (error) {
+      setBusy("");
+      setSyncError((error as Error).message);
+    }
+  }
+
+  async function dismissHeld(id: number) {
+    if (!window.confirm("Dismiss this import? Nothing from it will be applied.")) return;
+    try {
+      await api(`/api/admin/inventory/imports/${id}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "dismiss" }) });
+      await refresh();
+    } catch (error) {
+      setLoadError((error as Error).message);
+    }
+  }
+
   function changeMode(nextFullSync: boolean) {
     setFullSync(nextFullSync);
     if (sheet) void check(sheet, nextFullSync);
@@ -332,7 +420,7 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
       const applied = await api<AppliedSync>("/api/admin/inventory/apply", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ fileName: sheet.fileName, fullSync, cells: sheet.cells }),
+        body: JSON.stringify({ fileName: sheet.fileName, fullSync, cells: sheet.cells, heldImportId: sheet.heldImportId ?? null }),
       });
       setResult(applied);
       setSheet(null);
@@ -419,6 +507,19 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
         <div><dt>Last update</dt><dd className="admin-small">{lastSync ? formatDate(lastSync.createdAt) : inventory ? "Never" : "…"}</dd></div>
       </dl>
 
+      {inventory?.syncs.filter((sync) => sync.status === "held").map((sync) => (
+        <div key={sync.id} className="admin-alert admin-alert--error admin-held" role="alert">
+          <div>
+            <b>An automatic import needs review</b> ({sync.source === "email" ? "emailed report" : "import URL"} · {sync.fileName} · {formatDate(sync.createdAt)})
+            <p>{sync.note}</p>
+          </div>
+          <div className="admin-actions">
+            {sync.fileKey && <button className="admin-button admin-button--primary" type="button" onClick={() => reviewHeld(sync.id)}>Review</button>}
+            <button className="admin-button" type="button" onClick={() => dismissHeld(sync.id)}>Dismiss</button>
+          </div>
+        </div>
+      ))}
+
       <section className="admin-card" aria-labelledby="sync-title">
         <h2 id="sync-title">Update inventory from Excel</h2>
         <ol className="admin-steps">
@@ -462,6 +563,7 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
             applying={busy === "applying"}
             onApply={apply}
             onCancel={() => setSheet(null)}
+            onMappingsSaved={() => void check(sheet, fullSync)}
           />
         )}
 
@@ -487,13 +589,15 @@ export default function InventoryAdmin({ columns }: { columns: ColumnHelp[] }) {
           <details className="admin-help">
             <summary>Recent updates</summary>
             <table className="admin-table">
-              <thead><tr><th>When</th><th>File</th><th>Type</th><th>New</th><th>Updated</th><th>Hidden</th></tr></thead>
+              <thead><tr><th>When</th><th>File</th><th>From</th><th>Type</th><th>Result</th><th>New</th><th>Updated</th><th>Hidden</th></tr></thead>
               <tbody>
                 {inventory.syncs.map((sync) => (
                   <tr key={sync.id}>
                     <td>{formatDate(sync.createdAt)}</td>
                     <td>{sync.fileName}</td>
+                    <td>{{ upload: "Upload", email: "Email", api: "Import URL" }[sync.source]}</td>
                     <td>{sync.mode === "full" ? "Full list" : "Partial"}</td>
+                    <td title={sync.note ?? ""}>{{ applied: "Applied", held: "Held for review", dismissed: sync.note ?? "Dismissed" }[sync.status]}</td>
                     <td>{sync.added}</td>
                     <td>{sync.updated}</td>
                     <td>{sync.hidden}</td>

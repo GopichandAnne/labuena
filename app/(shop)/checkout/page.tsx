@@ -14,7 +14,7 @@ export default function CheckoutPage() {
     <main className="catalog-page storefront">
       <ShopHeader />
       <section className="checkout shell" aria-labelledby="checkout-title">
-        <p className="section-label">Order online · Pick up in store</p>
+        <p className="section-label">Order online · Pickup or delivery</p>
         <h1 id="checkout-title">Checkout</h1>
         <CheckoutForm taxPercent={taxBps / 100} />
       </section>
