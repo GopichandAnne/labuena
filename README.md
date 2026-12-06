@@ -347,6 +347,10 @@ npm run db:migrate:remote
 npm run deploy
 ```
 
+**Automatic deploys:** with the repository secret `CLOUDFLARE_API_TOKEN` set
+(GitHub → Settings → Secrets and variables → Actions), every push to `main` that
+passes the tests applies new migrations and deploys (see `.github/workflows/ci.yml`).
+
 After that, `npm run deploy` publishes changes, and `npm run db:migrate:remote`
 applies any new migrations before a deploy that needs them. Then upload your
 inventory at `https://<your-worker>/admin`.
