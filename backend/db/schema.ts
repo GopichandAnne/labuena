@@ -274,3 +274,27 @@ export type Handover = {
   checkedBy: string;
   at: string;
 };
+
+/**
+ * "Tell me when it's back": a customer asked to hear once, by text or email,
+ * when an out-of-stock product can be ordered again. Sent by the scheduled job.
+ */
+export const stockAlerts = sqliteTable(
+  "stock_alerts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sku: text("sku").notNull(),
+    channel: text("channel", { enum: ["sms", "email"] }).notNull(),
+    /** Phone number (E.164) for texts, address for emails. */
+    recipient: text("recipient").notNull(),
+    /** pending: waiting for the product; sent; failed: gave up; opted_out: the number replied STOP. */
+    status: text("status", { enum: ["pending", "sent", "failed", "opted_out"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    sentAt: text("sent_at"),
+  },
+  (table) => [uniqueIndex("stock_alerts_sku_channel_recipient_unique").on(table.sku, table.channel, table.recipient)],
+);
+
+export type StockAlertRow = typeof stockAlerts.$inferSelect;

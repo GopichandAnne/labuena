@@ -7,6 +7,7 @@ import { changeQuantity } from "./cart";
 import { readStoredCart, writeStoredCart, type Cart } from "./cart-storage";
 import { imageSrc } from "./image-src";
 import ProductPhotos from "./ProductPhotos";
+import NotifyMe from "./NotifyMe";
 import { NicotineWarning, TexasVapeNotice } from "../NicotineWarning";
 import { sortProducts, type ProductSort } from "./product-sort";
 import { matchesSearch, searchWords } from "./product-search";
@@ -24,7 +25,7 @@ function stockLabel(stock: number | undefined) {
 
 type Deal = { id: number; name: string; label: string };
 
-export default function CatalogExplorer({ products, deals = [] }: { products: CatalogProduct[]; deals?: Deal[] }) {
+export default function CatalogExplorer({ products, deals = [], alertChannels = [] }: { products: CatalogProduct[]; deals?: Deal[]; alertChannels?: ("sms" | "email")[] }) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
@@ -189,6 +190,9 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                       <strong>{usd.format(product.priceCents / 100)}</strong>
                     )}
                   </div>
+                  {soldOut && !product.inStoreOnly ? (
+                    <NotifyMe sku={product.id} name={product.name} channels={alertChannels} />
+                  ) : (
                   <button
                     className="button button--primary shop-add"
                     type="button"
@@ -198,6 +202,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                   >
                     {soldOut ? "Sold out" : product.inStoreOnly ? "In-store only" : product.priceCents == null ? "Call to order" : atLimit ? "All in your cart" : "Add to cart"}
                   </button>
+                  )}
                 </div>
               </article>
             );

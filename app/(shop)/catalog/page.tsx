@@ -3,6 +3,7 @@ import { getStorefrontProducts } from "../../../backend/catalog/products.ts";
 import { getDb } from "../../../backend/db/index.ts";
 import { publicDeals, withDeals } from "../../../backend/promotions/catalog.ts";
 import { livePromotions } from "../../../backend/promotions/store.ts";
+import { stockAlertChannels } from "../../../backend/stock-alerts/service.ts";
 import { ShopFooter, ShopHeader } from "../ShopChrome";
 import CatalogExplorer from "./CatalogExplorer";
 import "./storefront.css";
@@ -23,7 +24,7 @@ export default async function CatalogPage() {
     <main className="catalog-page storefront">
       <ShopHeader />
 
-      <CatalogExplorer products={withDeals(products, promotions)} deals={publicDeals(promotions)} />
+      <CatalogExplorer products={withDeals(products, promotions)} deals={publicDeals(promotions)} alertChannels={stockAlertChannels()} />
 
       <ShopFooter />
     </main>
