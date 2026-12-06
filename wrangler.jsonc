@@ -9,6 +9,10 @@
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
+  // Served at https://labuena.annen315.workers.dev. Per-version preview URLs are
+  // off so only the deployed version is reachable.
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
     // Sales tax added at checkout, in basis points: 825 = 8.25% (Austin, TX).
     // Confirm the rate for your products with your accountant.
@@ -22,7 +26,7 @@
     "AUTHNET_ENVIRONMENT": "sandbox",
     // The site's public address, used for order links in text messages,
     // e.g. "https://labuena.example.workers.dev". Leave empty to send texts without a link.
-    "SITE_URL": "",
+    "SITE_URL": "https://labuena.annen315.workers.dev",
     // Texts go out once the TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN secrets
     // are set and one of these is filled in: the Messaging Service SID
     // (MG..., from your 10DLC or toll-free registration) or the sending number.
