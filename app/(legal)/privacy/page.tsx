@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy policy | # Smoke Shop" };
+export const metadata: Metadata = { title: "Privacy policy | La Buena Smoke & Vape" };
 
 export default function PrivacyPage() {
   return (

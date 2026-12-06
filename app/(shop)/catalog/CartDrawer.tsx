@@ -19,7 +19,7 @@ export default function CartDrawer({ drawerRef, products: catalogProducts, cart,
     <dialog className="shop-cart" ref={drawerRef} aria-labelledby="cart-title">
       <header className="cart-header">
         <div>
-          <p className="section-label"># Smoke Shop</p>
+          <p className="section-label">La Buena Smoke &amp; Vape</p>
           <h2 id="cart-title">Your cart <span aria-live="polite">{itemCount} {itemCount === 1 ? "item" : "items"}</span></h2>
         </div>
         <form method="dialog">

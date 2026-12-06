@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TEXAS_ECIG_NOTICE } from "../../../backend/compliance/rules.ts";
 
-export const metadata: Metadata = { title: "Terms of sale | # Smoke Shop" };
+export const metadata: Metadata = { title: "Terms of sale | La Buena Smoke & Vape" };
 
 export default function TermsPage() {
   return (

@@ -77,7 +77,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
   return (
     <section className="shop shell" id="browse" aria-labelledby="all-products-title">
       <div className="shop-intro">
-        <p className="section-label"># Smoke Shop · North Austin</p>
+        <p className="section-label">La Buena Smoke &amp; Vape · North Austin</p>
         <h1 id="all-products-title">Shop <span>catalog</span></h1>
         <p>{hasProducts ? "Prices and stock come straight from the shop. Order online for pickup or local delivery." : "Products aren’t listed online yet."}</p>
       </div>
@@ -166,7 +166,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                   {product.image ? (
                     <img className="is-packshot" src={imageSrc(product.image)} alt={product.name} loading="lazy" />
                   ) : (
-                    <div className="shop-product-placeholder" aria-hidden="true"><b>#</b><small>{category?.name}</small></div>
+                    <div className="shop-product-placeholder" aria-hidden="true"><b>LB</b><small>{category?.name}</small></div>
                   )}
                   {label && <em className={soldOut ? "is-sold-out" : "is-low"}>{label}</em>}
                   {product.deals?.length ? <span className="catalog-deal">{product.deals[0]}</span> : null}

@@ -35,7 +35,7 @@ export function checkoutConfig(): CheckoutConfig {
           }
         : null,
     holdMinutes: 30,
-    merchantName: "# Smoke Shop",
+    merchantName: "La Buena Smoke & Vape",
   };
 }
 

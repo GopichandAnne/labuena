@@ -5,7 +5,7 @@ import CheckoutForm from "./CheckoutForm";
 import "../catalog/storefront.css";
 import "./checkout.css";
 
-export const metadata: Metadata = { title: "Checkout | # Smoke Shop", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Checkout | La Buena Smoke & Vape", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default function CheckoutPage() {

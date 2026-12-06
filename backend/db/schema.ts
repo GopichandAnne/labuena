@@ -82,7 +82,7 @@ export const orders = sqliteTable(
   "orders",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    /** Short code customers and staff read out, like "HS-7K3D9Q". */
+    /** Short code customers and staff read out, like "LB-7K3D9Q". */
     number: text("number").notNull().unique(),
     /** Unguessable token in the customer's order link. */
     token: text("token").notNull().unique(),

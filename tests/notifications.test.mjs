@@ -9,7 +9,7 @@ import { priceCart } from "../backend/orders/cart.ts";
 import { applyStaffAction, createOrder, loadOrderableProducts } from "../backend/orders/store.ts";
 import { TestD1 } from "./support/d1.mjs";
 
-const shop = { name: "# Smoke Shop", address: "10014 N Lamar Blvd, Austin", phone: "(512) 568-7868", siteUrl: "https://shop.test" };
+const shop = { name: "La Buena Smoke & Vape", smsName: "La Buena", address: "10014 N Lamar Blvd, Austin", phone: "(512) 568-7868", siteUrl: "https://shop.test" };
 const twilio = { accountSid: "AC123", authToken: "secret", messagingServiceSid: "MG456" };
 
 /** A fake Twilio that records messages and answers with the given responses in turn (default: success). */
@@ -40,11 +40,11 @@ async function shopWithOrder({ smsOptIn = true, paymentMethod = "pickup" } = {})
 const texts = (db) => db.select().from(schema.notifications).orderBy(schema.notifications.id);
 
 test("messages are short, transactional, name no products, and say how to opt out", () => {
-  const order = { number: "HS-7K3D9Q", token: "tok", status: "ready", paymentMethod: "pickup", paymentStatus: "unpaid", totalCents: 2705 };
+  const order = { number: "LB-7K3D9Q", token: "tok", status: "ready", paymentMethod: "pickup", paymentStatus: "unpaid", totalCents: 2705 };
   const placed = orderMessage("placed", order, shop);
   const ready = orderMessage("ready", order, shop);
   const cancelled = orderMessage("cancelled", { ...order, paymentStatus: "refund_due" }, shop);
-  assert.equal(placed, "# Smoke Shop: we got order HS-7K3D9Q. We'll text you when it's ready for pickup. https://shop.test/orders/tok Reply STOP to opt out.");
+  assert.equal(placed, "La Buena: we got order LB-7K3D9Q. We'll text you when it's ready for pickup. https://shop.test/orders/tok Reply STOP to opt out.");
   assert.match(ready, /ready for pickup at 10014 N Lamar Blvd, Austin\. Bring a photo ID showing you're 21\+\. Total \$27\.05, pay at pickup\./);
   assert.doesNotMatch(orderMessage("ready", { ...order, paymentStatus: "paid" }, shop), /pay at pickup/);
   assert.match(cancelled, /will be refunded/);
@@ -150,7 +150,7 @@ test("nothing is sent when Twilio isn't configured", async () => {
 import { sendEmail } from "../backend/notifications/email.ts";
 import { escapeHtml, orderEmail } from "../backend/notifications/receipts.ts";
 
-const emailConfig = { apiKey: "re_test", from: "# Smoke Shop <orders@shop.test>", replyTo: "hello@shop.test" };
+const emailConfig = { apiKey: "re_test", from: "La Buena Smoke & Vape <orders@shop.test>", replyTo: "hello@shop.test" };
 
 /** Fake Resend + Twilio: records each request by service. */
 function fakeProviders(...emailResponses) {
@@ -169,7 +169,7 @@ function fakeProviders(...emailResponses) {
 }
 
 const receiptOrder = {
-  number: "HS-7K3D9Q", token: "tok", customerName: "Sam <b>Rivera</b>", paymentMethod: "card", paymentStatus: "paid",
+  number: "LB-7K3D9Q", token: "tok", customerName: "Sam <b>Rivera</b>", paymentMethod: "card", paymentStatus: "paid",
   subtotalCents: 4998, taxCents: 412, totalCents: 5410, transactionId: "60123", createdAt: "2026-12-05 23:20:00",
   fulfillment: "pickup", deliveryAddress: null, deliveryFeeCents: 0, discounts: [],
   items: [{ name: "Geek Bar Pulse · Miami Mint", quantity: 2, unitPriceCents: 2499 }],
@@ -177,7 +177,7 @@ const receiptOrder = {
 
 test("receipt emails itemize the order, escape customer text, and differ for paid and pay-at-pickup", () => {
   const paid = orderEmail("placed", receiptOrder, shop);
-  assert.equal(paid.subject, "Receipt for order HS-7K3D9Q");
+  assert.equal(paid.subject, "Receipt for order LB-7K3D9Q");
   assert.match(paid.text, /2 × Geek Bar Pulse · Miami Mint — \$49\.98/);
   assert.match(paid.text, /Sales tax: \$4\.12\nTotal: \$54\.10\nPaid \$54\.10 by card \(transaction 60123\)\./);
   assert.match(paid.text, /Dec 5, 2026, 5:20 PM/, "shown in Austin time");
@@ -186,7 +186,7 @@ test("receipt emails itemize the order, escape customer text, and differ for pai
   assert.doesNotMatch(paid.html, /<b>Rivera/);
 
   const pickup = orderEmail("placed", { ...receiptOrder, paymentMethod: "pickup", paymentStatus: "unpaid", transactionId: null }, shop);
-  assert.equal(pickup.subject, "Order HS-7K3D9Q confirmed");
+  assert.equal(pickup.subject, "Order LB-7K3D9Q confirmed");
   assert.match(pickup.text, /Pay \$54\.10 at pickup, cash or card\./);
 
   const cancelled = orderEmail("cancelled", { ...receiptOrder, paymentStatus: "refund_due" }, shop);

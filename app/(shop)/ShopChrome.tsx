@@ -10,9 +10,9 @@ export function ShopHeader() {
     <>
       <div className="age-note">21+ • Please enjoy responsibly</div>
       <header className="catalog-nav shell">
-        <a href={`${basePath}/`} className="catalog-nav__brand" aria-label="# Smoke Shop home">
+        <a href={`${basePath}/`} className="catalog-nav__brand" aria-label="La Buena Smoke & Vape home">
           <img src={`${basePath}/man-logo-mark.svg`} alt="" />
-          <span><b>#</b> Smoke Shop</span>
+          <span><b>La Buena</b> Smoke &amp; Vape</span>
         </a>
         <nav aria-label="Shop navigation">
           <a href={`${basePath}/`}>Home</a>

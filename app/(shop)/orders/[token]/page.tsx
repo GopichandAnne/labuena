@@ -11,7 +11,7 @@ import "../../catalog/storefront.css";
 import "../../checkout/checkout.css";
 import "./order.css";
 
-export const metadata: Metadata = { title: "Your order | # Smoke Shop", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your order | La Buena Smoke & Vape", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type Props = {

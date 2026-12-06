@@ -12,7 +12,7 @@ export default function AdminHeader({ title, current }: { title: string; current
   return (
     <header className="admin-header">
       <div>
-        <p className="admin-eyebrow"># Smoke Shop admin</p>
+        <p className="admin-eyebrow">La Buena Smoke &amp; Vape admin</p>
         <h1>{title}</h1>
         <nav className="admin-tabs" aria-label="Admin sections">
           {SECTIONS.map((section) => (

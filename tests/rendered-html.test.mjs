@@ -71,7 +71,7 @@ async function signIn() {
 test("the homepage links to the catalog", async () => {
   await setUp();
   const html = await render("/");
-  assert.match(html, /# Smoke Shop/);
+  assert.match(html, /La Buena Smoke &amp; Vape/);
   assert.match(html, /href="\/catalog\/?"/);
 });
 
@@ -273,7 +273,7 @@ test("checkout: quote, place a pay-at-pickup order, view it, and staff hand it o
   assert.match(await render("/catalog"), /Sold out/);
   const page = await render(orderUrl);
   assert.match(page, /Order received/);
-  assert.match(page, /HS-[2-9A-Z]{6}/);
+  assert.match(page, /LB-[2-9A-Z]{6}/);
   assert.match(page, /\(512\) \*\*\*-0134/, "the phone number is masked on the customer page");
 
   const status = await (await fetchWorker(`/api${orderUrl}`)).json();
@@ -347,7 +347,7 @@ test("texts go out when an opted-in order is placed and marked ready, after the 
     assert.equal(sent.length, 1);
     assert.equal(sent[0].To, "+15125550134");
     assert.equal(sent[0].From, "+15125550000");
-    assert.match(sent[0].Body, /^# Smoke Shop: we got order HS-\w{6}\. .*https:\/\/shop\.test\/orders\//);
+    assert.match(sent[0].Body, /^La Buena: we got order LB-\w{6}\. .*https:\/\/shop\.test\/orders\//);
 
     const cookie = await signIn();
     const [order] = (await (await fetchWorker("/api/admin/orders", { headers: { cookie } })).json()).orders;

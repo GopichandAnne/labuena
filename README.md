@@ -1,6 +1,6 @@
-# # Smoke Shop storefront
+# La Buena Smoke & Vape storefront
 
-Website and online store for # Smoke Shop in North Austin. Products, prices,
+Website and online store for La Buena Smoke & Vape in North Austin. Products, prices,
 stock and photos live in a database, managed from Excel or automatically from
 the POS report, through the admin at `/admin`. Customers order online for pickup
 or delivery within 5 miles, and pay in person on the shop's Modisoft terminal.
@@ -333,7 +333,7 @@ to send order receipts. Then:
 npx wrangler secret put RESEND_API_KEY
 ```
 
-and set `EMAIL_FROM` (like `# Smoke Shop <orders@yourshop.com>`), plus
+and set `EMAIL_FROM` (like `La Buena Smoke & Vape <orders@yourshop.com>`), plus
 optionally `EMAIL_REPLY_TO` and `SITE_URL`, in `wrangler.jsonc`. Run
 `npm run db:migrate:remote` and `npm run deploy`. If Authorize.net is also set to
 email its own receipts, customers who pay by card get both; you can turn

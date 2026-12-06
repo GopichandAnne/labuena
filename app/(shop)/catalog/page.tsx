@@ -8,9 +8,9 @@ import CatalogExplorer from "./CatalogExplorer";
 import "./storefront.css";
 
 export const metadata: Metadata = {
-  title: "Catalog | # Smoke Shop North Austin",
+  title: "Catalog | La Buena Smoke & Vape North Austin",
   description:
-    "Explore vapes, premium cigars, glass, hookah, and daily essentials at # Smoke Shop on North Lamar.",
+    "Explore vapes, premium cigars, glass, hookah, and daily essentials at La Buena Smoke & Vape on North Lamar.",
 };
 
 // Render on every request so price and stock changes from the admin show immediately.
