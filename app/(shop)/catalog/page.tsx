@@ -11,7 +11,7 @@ import "./storefront.css";
 export const metadata: Metadata = {
   title: "Catalog | La Buena Smoke & Vape North Austin",
   description:
-    "Explore vapes, premium cigars, glass, hookah, and daily essentials at La Buena Smoke & Vape on North Lamar.",
+    "Shop premium cigars, cigarillos and wraps, hookah and shisha, kratom, papers and glass at La Buena Smoke & Vape on North Lamar. Pickup or local delivery, 21+.",
 };
 
 // Render on every request so price and stock changes from the admin show immediately.

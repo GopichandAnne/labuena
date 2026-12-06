@@ -57,8 +57,8 @@ export default function Home() {
 
       <section className="hero" id="top" aria-labelledby="hero-title">
         <img
-          src={`${basePath}/images/vape.jpg`}
-          alt="Real vape device with natural vapor rising behind it"
+          src={`${basePath}/images/cigars.jpg`}
+          alt="Premium cigar resting on a wooden humidor"
           fetchPriority="high"
           className="hero__photo"
         />
@@ -68,7 +68,6 @@ export default function Home() {
           <span />
           <span />
         </div>
-        <div className="hero__hash" aria-hidden="true">#</div>
         <div className="hero__content shell">
           <p className="kicker"><span>North Austin</span> • North Lamar • 21+</p>
           <h1 id="hero-title">Find your<br /><span>new ritual.</span></h1>
@@ -93,11 +92,11 @@ export default function Home() {
 
       <div className="category-rail" aria-hidden="true">
         <div>
-          <span>Vapes</span><i>✦</i><span>Premium cigars</span><i>✦</i>
-          <span>Glass</span><i>✦</i><span>Hookah</span><i>✦</i>
-          <span>Daily essentials</span><i>✦</i><span>Vapes</span><i>✦</i>
-          <span>Premium cigars</span><i>✦</i><span>Glass</span><i>✦</i>
-          <span>Hookah</span><i>✦</i><span>Daily essentials</span><i>✦</i>
+          <span>Premium cigars</span><i>✦</i><span>Cigarillos &amp; wraps</span><i>✦</i>
+          <span>Hookah &amp; shisha</span><i>✦</i><span>Kratom</span><i>✦</i>
+          <span>Papers &amp; glass</span><i>✦</i><span>Premium cigars</span><i>✦</i>
+          <span>Cigarillos &amp; wraps</span><i>✦</i><span>Hookah &amp; shisha</span><i>✦</i>
+          <span>Kratom</span><i>✦</i><span>Papers &amp; glass</span><i>✦</i>
         </div>
       </div>
 
@@ -142,7 +141,6 @@ export default function Home() {
       </section>
 
       <section className="visit" id="visit" aria-labelledby="visit-title">
-        <div className="visit__glow" aria-hidden="true">#</div>
         <div className="visit__content shell">
           <p className="section-label">Your next stop</p>
           <h2 id="visit-title">Come by.<br />Find your thing.</h2>
