@@ -38,6 +38,7 @@ const fieldLabels: Record<FieldChange["field"], string> = {
   priceCents: "Price",
   stock: "Stock",
   status: "Status",
+  outOfStock: "Out of stock",
   imageRef: "Image",
   image: "Photo",
   tags: "Tags",

@@ -19,7 +19,7 @@ const TYPE_NOTES: Record<"ends" | "tobacco" | "hemp" | "kratom", string> = {
 };
 
 type Category = { id: string; name: string };
-const RESTRICTED = new Set(["vapes", "refills", "premium-cigars", "botanicals"]);
+const RESTRICTED = new Set(["vapes", "refills", "premium-cigars", "cigars-wraps", "botanicals", "thc-drinks", "kratom", "kratom-drinks"]);
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, headers: { "content-type": "application/json", ...init?.headers } });

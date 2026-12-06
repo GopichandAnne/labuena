@@ -22,7 +22,9 @@ export function twilioConfig(): TwilioConfig | null {
 export function shopInfo(): ShopInfo {
   const siteUrl = text((env as unknown as Record<string, unknown>).SITE_URL);
   return {
-    name: "# Smoke Shop",
+    name: "La Buena Smoke & Vape",
+    // Texts never say "vape": carriers filter tobacco/vape wording (CTIA SHAFT rules).
+    smsName: "La Buena",
     address: "10014 N Lamar Blvd, Austin",
     phone: "(512) 568-7868",
     siteUrl: /^https:\/\//.test(siteUrl) ? siteUrl : null,

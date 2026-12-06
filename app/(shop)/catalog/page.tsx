@@ -3,14 +3,15 @@ import { getStorefrontProducts } from "../../../backend/catalog/products.ts";
 import { getDb } from "../../../backend/db/index.ts";
 import { publicDeals, withDeals } from "../../../backend/promotions/catalog.ts";
 import { livePromotions } from "../../../backend/promotions/store.ts";
+import { stockAlertChannels } from "../../../backend/stock-alerts/service.ts";
 import { ShopFooter, ShopHeader } from "../ShopChrome";
 import CatalogExplorer from "./CatalogExplorer";
 import "./storefront.css";
 
 export const metadata: Metadata = {
-  title: "Catalog | # Smoke Shop North Austin",
+  title: "Catalog | La Buena Smoke & Vape North Austin",
   description:
-    "Explore vapes, premium cigars, glass, hookah, and daily essentials at # Smoke Shop on North Lamar.",
+    "Explore vapes, premium cigars, glass, hookah, and daily essentials at La Buena Smoke & Vape on North Lamar.",
 };
 
 // Render on every request so price and stock changes from the admin show immediately.
@@ -23,7 +24,7 @@ export default async function CatalogPage() {
     <main className="catalog-page storefront">
       <ShopHeader />
 
-      <CatalogExplorer products={withDeals(products, promotions)} deals={publicDeals(promotions)} />
+      <CatalogExplorer products={withDeals(products, promotions)} deals={publicDeals(promotions)} alertChannels={stockAlertChannels()} />
 
       <ShopFooter />
     </main>

@@ -35,7 +35,7 @@ export default async function LabelPage({ params }: { params: Promise<{ id: stri
             {address.city}, {address.state} {address.zip}
           </p>
         ) : (
-          <p className="label-address"># Smoke Shop, 10014 N Lamar Blvd, Austin, TX 78753</p>
+          <p className="label-address">La Buena Smoke &amp; Vape, 10014 N Lamar Blvd, Austin, TX 78753</p>
         )}
         <p className="label-phone">{order.customerPhone}</p>
         {restricted && <p className="label-age">AGE-RESTRICTED: check photo ID (21+); name must match. {order.fulfillment === "delivery" ? "Adult signature required. Do not leave unattended." : ""}</p>}

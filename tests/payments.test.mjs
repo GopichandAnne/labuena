@@ -14,7 +14,7 @@ const config = {
   taxBps: 825,
   payAtPickup: true,
   holdMinutes: 30,
-  merchantName: "# Smoke Shop",
+  merchantName: "La Buena Smoke & Vape",
   authorizeNet: { apiLoginId: "login", transactionKey: "key", signatureKey: SIGNATURE_KEY, environment: "sandbox" },
 };
 
@@ -81,7 +81,7 @@ test("errors from Authorize.net are reported with their message", async () => {
 test("a returning customer's payment is confirmed from the unsettled transaction list", async () => {
   const { db, order } = await shopWithOrder();
   const transactions = [
-    { transId: "1001", invoiceNumber: "HS-OTHER1", transactionStatus: "capturedPendingSettlement", settleAmount: 54.10 },
+    { transId: "1001", invoiceNumber: "LB-OTHER1", transactionStatus: "capturedPendingSettlement", settleAmount: 54.10 },
     { transId: "1002", invoiceNumber: order.number, transactionStatus: "declined", settleAmount: 54.10 },
   ];
   const api = fakeAuthorizeNet((name, request) => {

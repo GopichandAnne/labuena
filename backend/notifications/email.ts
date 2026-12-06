@@ -2,7 +2,7 @@
 
 export type EmailConfig = {
   apiKey: string;
-  /** Sender, e.g. "# Smoke Shop <orders@example.com>", on a domain verified in Resend. */
+  /** Sender, e.g. "La Buena Smoke & Vape <orders@example.com>", on a domain verified in Resend. */
   from: string;
   replyTo?: string;
 };

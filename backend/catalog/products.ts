@@ -16,6 +16,7 @@ export async function listCatalogProducts(db: Database, onlineModes?: OnlineMode
       brand: products.brand,
       description: products.description,
       image: products.image,
+      gallery: products.gallery,
       priceCents: products.priceCents,
       // Units not already reserved by open orders.
       stock: availableUnits,
@@ -37,6 +38,7 @@ export async function listCatalogProducts(db: Database, onlineModes?: OnlineMode
     if (row.brand) product.brand = row.brand;
     if (row.description) product.description = row.description;
     if (row.image) product.image = row.image;
+    if (row.gallery.length) product.gallery = row.gallery;
     if (row.priceCents != null) product.priceCents = row.priceCents;
     if (row.stock != null) product.stock = Math.max(row.stock, 0);
     if (row.tags.length) product.tags = row.tags;

@@ -64,6 +64,20 @@
       "when": 1796570341858,
       "tag": "0008_customer_birth_date",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796572353384,
+      "tag": "0009_gallery_out_of_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796572502171,
+      "tag": "0010_stock_alerts",
+      "breakpoints": true
     }
   ]
 }

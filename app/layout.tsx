@@ -4,7 +4,7 @@ import "./globals.css";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 export const metadata: Metadata = {
-  title: "# Smoke Shop | North Austin",
+  title: "La Buena Smoke & Vape | North Austin",
   description:
     "North Austin smoke shop with vapes, premium cigars, glass, hookah, and honest in-store guidance at 10014 N Lamar Blvd.",
   icons: {

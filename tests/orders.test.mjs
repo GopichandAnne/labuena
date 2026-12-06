@@ -82,7 +82,7 @@ test("placing an order reserves stock until it's picked up or cancelled", async 
   const { d1, db } = await shop();
   assert.equal(await stockOf(db, "MINT"), 3);
   const first = await order(db, [{ sku: "MINT", quantity: 2 }, { sku: "PIPE", quantity: 4 }]);
-  assert.match(first.number, /^HS-[2-9A-HJ-NP-Z]{6}$/);
+  assert.match(first.number, /^LB-[2-9A-HJ-NP-Z]{6}$/);
   assert.equal(first.status, "placed");
   assert.equal(await stockOf(db, "MINT"), 1);
 

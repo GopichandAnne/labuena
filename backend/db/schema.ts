@@ -21,10 +21,14 @@ export const products = sqliteTable(
     stock: integer("stock"),
     /** "active" products are listed in the catalog; "hidden" ones are not. */
     status: text("status", { enum: ["active", "hidden"] }).notNull().default("active"),
+    /** Listed but out of stock (the sheet's Status "Out of stock"): can't be ordered; customers can ask to be notified. */
+    outOfStock: integer("out_of_stock", { mode: "boolean" }).notNull().default(false),
     /** What the spreadsheet's Image column said, kept so exports round-trip. */
     imageRef: text("image_ref"),
     /** The resolved URL or site path the storefront displays. */
     image: text("image"),
+    /** JSON array of more photo URLs, after the main one. */
+    gallery: text("gallery", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** JSON array of search tags. */
     tags: text("tags", { mode: "json" }).$type<string[]>().notNull().default(sql`'[]'`),
     /** Featured order: the product's row position in the last full sync. */
@@ -82,7 +86,7 @@ export const orders = sqliteTable(
   "orders",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    /** Short code customers and staff read out, like "HS-7K3D9Q". */
+    /** Short code customers and staff read out, like "LB-7K3D9Q". */
     number: text("number").notNull().unique(),
     /** Unguessable token in the customer's order link. */
     token: text("token").notNull().unique(),
@@ -270,3 +274,27 @@ export type Handover = {
   checkedBy: string;
   at: string;
 };
+
+/**
+ * "Tell me when it's back": a customer asked to hear once, by text or email,
+ * when an out-of-stock product can be ordered again. Sent by the scheduled job.
+ */
+export const stockAlerts = sqliteTable(
+  "stock_alerts",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    sku: text("sku").notNull(),
+    channel: text("channel", { enum: ["sms", "email"] }).notNull(),
+    /** Phone number (E.164) for texts, address for emails. */
+    recipient: text("recipient").notNull(),
+    /** pending: waiting for the product; sent; failed: gave up; opted_out: the number replied STOP. */
+    status: text("status", { enum: ["pending", "sent", "failed", "opted_out"] }).notNull().default("pending"),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    createdAt: text("created_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    sentAt: text("sent_at"),
+  },
+  (table) => [uniqueIndex("stock_alerts_sku_channel_recipient_unique").on(table.sku, table.channel, table.recipient)],
+);
+
+export type StockAlertRow = typeof stockAlerts.$inferSelect;

@@ -1,6 +1,6 @@
-# # Smoke Shop storefront
+# La Buena Smoke & Vape storefront
 
-Website and online store for # Smoke Shop in North Austin. Products, prices,
+Website and online store for La Buena Smoke & Vape in North Austin. Products, prices,
 stock and photos live in a database, managed from Excel or automatically from
 the POS report, through the admin at `/admin`. Customers order online for pickup
 or delivery within 5 miles, and pay in person on the shop's Modisoft terminal.
@@ -31,8 +31,8 @@ Sign in at **`/admin`** with the admin password.
 | Brand | | Used by the Brand filter. |
 | Price | | `24.99` or `$24.99`. Blank shows "Call for price". |
 | Stock | | Units on hand. `0` shows *Sold out*; 1–5 shows *Only N left*. Blank means stock isn't tracked. |
-| Status | | `Active` (default) or `Hidden`. |
-| Image | | A photo's file name, or an `https://` link. Blank uses a photo named after the SKU. |
+| Status | | `Active` (default), `Out of stock` (listed with a *Notify me when it's back* button) or `Hidden`. |
+| Image | | Photo file names or `https://` links; several separated by `|` (first is the main photo). Blank uses photos named after the SKU: `SKU.webp`, `SKU-2.webp`, `SKU-3.webp`. |
 | Description | | One short line. |
 | Tags | | Extra search words, separated by commas. |
 | Type | | `Vape`, `Tobacco`, `Hemp`, `Kratom` or `None`. Blank uses the category (Vapes and Refills → Vape, Premium cigars → Tobacco, Botanicals → Hemp). |
@@ -65,7 +65,8 @@ both tests: don't list them, and take them off the shelf.
 In the admin's **Photos** section, drop in any number of JPG, PNG, WebP or GIF
 files. They are resized to 1600px in the browser before upload.
 
-- **Easiest:** name each photo after its SKU, like `GB-PULSE-MINT.jpg`. It is
+- **Easiest:** name each photo after its SKU, like `GB-PULSE-MINT.jpg`; more photos
+  of the same product are `GB-PULSE-MINT-2.jpg`, `GB-PULSE-MINT-3.jpg`. It is
   matched to the product immediately, with no need to re-upload the sheet.
 - Or type the photo's file name in the Image column. Case, spaces and the
   extension don't matter (`Miami Mint.JPG` matches `miami-mint.webp`).
@@ -74,6 +75,15 @@ files. They are resized to 1600px in the browser before upload.
   image links.
 - Photos in `public/images/catalog/` that ship with the site can also be used by
   file name.
+
+### Out of stock and back-in-stock alerts
+
+Stock counts are optional. Set a product's Status to `Out of stock` and it stays
+listed with a *Notify me when it's back* button; customers leave a phone number
+(and agree to one text) or an email. When the product is orderable again (Status
+back to `Active`, or stock above 0), the scheduled job sends each of them one
+message within 10 minutes. Texts never name the product (carriers filter tobacco
+wording); emails do. Code: `backend/stock-alerts/service.ts`.
 
 ## Age verification
 
@@ -333,7 +343,7 @@ to send order receipts. Then:
 npx wrangler secret put RESEND_API_KEY
 ```
 
-and set `EMAIL_FROM` (like `# Smoke Shop <orders@yourshop.com>`), plus
+and set `EMAIL_FROM` (like `La Buena Smoke & Vape <orders@yourshop.com>`), plus
 optionally `EMAIL_REPLY_TO` and `SITE_URL`, in `wrangler.jsonc`. Run
 `npm run db:migrate:remote` and `npm run deploy`. If Authorize.net is also set to
 email its own receipts, customers who pay by card get both; you can turn

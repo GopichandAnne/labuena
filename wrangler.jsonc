@@ -33,7 +33,7 @@
     "TWILIO_MESSAGING_SERVICE_SID": "",
     "TWILIO_FROM": "",
     // Email receipts go out once the RESEND_API_KEY secret is set and this is a
-    // sender on a domain verified in Resend, e.g. "# Smoke Shop <orders@yourshop.com>".
+    // sender on a domain verified in Resend, e.g. "La Buena Smoke & Vape <orders@yourshop.com>".
     "EMAIL_FROM": "",
     // Optional address customers' replies go to, e.g. the shop's inbox.
     "EMAIL_REPLY_TO": ""

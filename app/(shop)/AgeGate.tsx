@@ -16,7 +16,7 @@ export default function AgeGate() {
       <form className="age-gate__card" method="post" action="/api/age">
         <CurrentPath />
         <img src="/man-logo-mark.svg" alt="" width="72" height="72" />
-        <p className="age-gate__eyebrow"># Smoke Shop · North Austin</p>
+        <p className="age-gate__eyebrow">La Buena Smoke &amp; Vape · North Austin</p>
         <h1 id="age-gate-title">{`You must be ${MINIMUM_AGE} or older`}</h1>
         <p id="age-gate-copy">
           {`This site sells tobacco, vape and hemp products to adults ${MINIMUM_AGE} and over only. Enter your date of birth to continue.`}

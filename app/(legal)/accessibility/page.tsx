@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Accessibility | # Smoke Shop" };
+export const metadata: Metadata = { title: "Accessibility | La Buena Smoke & Vape" };
 
 export default function AccessibilityPage() {
   return (

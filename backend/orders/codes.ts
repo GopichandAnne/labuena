@@ -1,10 +1,10 @@
 // Letters and digits that can't be confused when read aloud or handwritten.
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
-/** A short order number like "HS-7K3D9Q" (about 887 million possibilities). */
+/** A short order number like "LB-7K3D9Q" (about 887 million possibilities). */
 export function newOrderNumber(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
-  return `HS-${[...bytes].map((byte) => ALPHABET[byte % ALPHABET.length]).join("")}`;
+  return `LB-${[...bytes].map((byte) => ALPHABET[byte % ALPHABET.length]).join("")}`;
 }
 
 /** An unguessable token (192 bits) for the customer's order link. */

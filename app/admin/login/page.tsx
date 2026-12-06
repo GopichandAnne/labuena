@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <main className="admin admin-login">
       <form method="post" action="/api/admin/login" className="admin-card admin-login__card">
-        <p className="admin-eyebrow"># Smoke Shop</p>
+        <p className="admin-eyebrow">La Buena Smoke &amp; Vape</p>
         <h1>Shop admin</h1>
         <p className="admin-muted">Sign in to manage orders, inventory and photos.</p>
         {message && <p className="admin-alert admin-alert--error" role="alert">{message}</p>}

@@ -1,5 +1,6 @@
 /** Cloudflare Worker entry point. `Env` comes from worker-configuration.d.ts (`npm run cf-typegen`). */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
+import { sendBackInStockAlerts } from "../stock-alerts/service.ts";
 import handler from "vinext/server/app-router-entry";
 import { MEDIA_PREFIX } from "../inventory/images.ts";
 import { servePhoto } from "../media/photos.ts";
@@ -54,12 +55,18 @@ const worker = {
     ctx.waitUntil(handleInventoryEmail(message).catch((error) => console.error("Inventory email failed", error)));
   },
 
-  /** Cron trigger (wrangler.jsonc): confirm late card payments, release unpaid holds, retry texts. */
+  /** Cron trigger (wrangler.jsonc): confirm late card payments, release unpaid holds, retry texts, send back-in-stock alerts. */
   async scheduled(_controller: unknown, _env: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       runOrderMaintenance(getDb(), checkoutConfig()).then(
         ({ paid, expired }) => console.log(`Order upkeep: ${paid} payment(s) recorded, ${expired} unpaid order(s) released.`),
         (error) => console.error("Order upkeep failed", error),
+      ),
+    );
+    ctx.waitUntil(
+      sendBackInStockAlerts(getDb()).then(
+        (sent) => sent && console.log(`Back-in-stock alerts: ${sent} sent.`),
+        (error) => console.error("Back-in-stock alerts failed", error),
       ),
     );
     ctx.waitUntil(

@@ -28,7 +28,7 @@ async function sync(db, matrix, fullSync = true) {
 test("syncing sheets creates, updates and hides products, and the catalog lists only active ones", async () => {
   const db = drizzle(await TestD1.create(), { schema });
 
-  assert.deepEqual(await sync(db, [header, ["A", "Alpha", "Vapes", 10, 3, "", "mint, ice"], ["B", "Beta", "Cigars", "", "", "", ""]]), {
+  assert.deepEqual(await sync(db, [header, ["A", "Alpha", "Vapes", 10, 3, "", "mint, ice"], ["B", "Beta", "Premium cigars", "", "", "", ""]]), {
     added: 2, updated: 0, hidden: 0, unchanged: 0,
   });
   assert.deepEqual(await listCatalogProducts(db), [
@@ -37,7 +37,7 @@ test("syncing sheets creates, updates and hides products, and the catalog lists 
   ]);
 
   // B moves to the top and C is new; A is dropped from the sheet.
-  assert.deepEqual(await sync(db, [header, ["B", "Beta", "Cigars", 5], ["C", "Gamma", "Glass", 1, 0, "hidden"]]), {
+  assert.deepEqual(await sync(db, [header, ["B", "Beta", "Premium cigars", 5], ["C", "Gamma", "Glass", 1, 0, "hidden"]]), {
     added: 1, updated: 1, hidden: 1, unchanged: 0,
   });
   assert.deepEqual((await listCatalogProducts(db)).map((product) => product.id), ["B"]);

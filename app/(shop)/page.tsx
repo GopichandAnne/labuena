@@ -17,7 +17,7 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 function HeaderLogo() {
   return (
-    <span className="header-logo" aria-label="# Smoke Shop">
+    <span className="header-logo" aria-label="La Buena Smoke & Vape">
       <img src={`${basePath}/man-logo-mark.svg`} alt="" />
     </span>
   );
@@ -25,9 +25,9 @@ function HeaderLogo() {
 
 function Wordmark() {
   return (
-    <span className="logo" aria-label="# Smoke Shop">
-      <span className="logo__mark">#</span>
-      <span className="logo__type">SMOKE SHOP</span>
+    <span className="logo" aria-label="La Buena Smoke & Vape">
+      <span className="logo__mark">La Buena</span>
+      <span className="logo__type">SMOKE &amp; VAPE</span>
     </span>
   );
 }
@@ -42,7 +42,7 @@ export default function Home() {
       <div className="age-note">21+ • Please enjoy responsibly</div>
 
       <header className="nav shell">
-        <a className="nav__brand" href="#top" aria-label="# Smoke Shop home">
+        <a className="nav__brand" href="#top" aria-label="La Buena Smoke & Vape home">
           <HeaderLogo />
         </a>
         <nav aria-label="Main navigation">
@@ -102,7 +102,7 @@ export default function Home() {
       </div>
 
       <section className="intro shell" aria-labelledby="intro-title">
-        <p className="section-label">Why #</p>
+        <p className="section-label">Why La Buena</p>
         <div className="intro__lead">
           <h2 id="intro-title">Walk in curious.<br />Leave certain.</h2>
           <p className="intro__copy">
@@ -132,7 +132,7 @@ export default function Home() {
               By making a first visit feel like it won&apos;t be the last.
             </p>
             <p>
-              That&apos;s what # Smoke Shop is here to be: a place with serious
+              That&apos;s what La Buena Smoke &amp; Vape is here to be: a place with serious
               selection and zero attitude, where questions are welcome and every
               customer gets the time to choose well.
             </p>

@@ -19,8 +19,9 @@ export const REGULATED_LABELS: Record<Regulated, string> = {
 /** The type a product gets from its category when the sheet doesn't say. */
 export function defaultRegulated(categoryId: string): Regulated {
   if (categoryId === "vapes" || categoryId === "refills") return "ends";
-  if (categoryId === "premium-cigars") return "tobacco";
-  if (categoryId === "botanicals") return "hemp";
+  if (categoryId === "premium-cigars" || categoryId === "cigars-wraps") return "tobacco";
+  if (categoryId === "botanicals" || categoryId === "thc-drinks") return "hemp";
+  if (categoryId === "kratom" || categoryId === "kratom-drinks") return "kratom";
   return "none";
 }
 

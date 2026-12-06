@@ -6,6 +6,8 @@ import { LOW_STOCK_THRESHOLD, catalogCategories, type CatalogProduct } from "./c
 import { changeQuantity } from "./cart";
 import { readStoredCart, writeStoredCart, type Cart } from "./cart-storage";
 import { imageSrc } from "./image-src";
+import ProductPhotos from "./ProductPhotos";
+import NotifyMe from "./NotifyMe";
 import { NicotineWarning, TexasVapeNotice } from "../NicotineWarning";
 import { sortProducts, type ProductSort } from "./product-sort";
 import { matchesSearch, searchWords } from "./product-search";
@@ -23,7 +25,7 @@ function stockLabel(stock: number | undefined) {
 
 type Deal = { id: number; name: string; label: string };
 
-export default function CatalogExplorer({ products, deals = [] }: { products: CatalogProduct[]; deals?: Deal[] }) {
+export default function CatalogExplorer({ products, deals = [], alertChannels = [] }: { products: CatalogProduct[]; deals?: Deal[]; alertChannels?: ("sms" | "email")[] }) {
   const [activeCategory, setActiveCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [brand, setBrand] = useState("");
@@ -50,6 +52,8 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
   const updateCart = (id: string, delta: number) => setCart((current) => changeQuantity(current, id, delta, stockById.get(id) ?? 0));
   const selectedCategory = catalogCategories.find((category) => category.id === activeCategory);
   const hasProducts = products.length > 0;
+  // Only departments with something listed (all of them before products are loaded).
+  const shownCategories = hasProducts ? catalogCategories.filter((category) => products.some((product) => product.categoryId === category.id)) : catalogCategories.filter((category) => category.includes.length > 0);
 
   const visibleProducts = useMemo(() => {
     const terms = searchWords(query);
@@ -77,7 +81,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
   return (
     <section className="shop shell" id="browse" aria-labelledby="all-products-title">
       <div className="shop-intro">
-        <p className="section-label"># Smoke Shop · North Austin</p>
+        <p className="section-label">La Buena Smoke &amp; Vape · North Austin</p>
         <h1 id="all-products-title">Shop <span>catalog</span></h1>
         <p>{hasProducts ? "Prices and stock come straight from the shop. Order online for pickup or local delivery." : "Products aren’t listed online yet."}</p>
       </div>
@@ -86,7 +90,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
         <label>Category <select value={activeCategory} onChange={(event) => setActiveCategory(event.target.value)}>
           <option value="all">All categories</option>
           {products.some((product) => product.deals?.length) && <option value="deals">Deals</option>}
-          {catalogCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          {shownCategories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
         </select></label>
         <label>Brand <select value={brand} onChange={(event) => setBrand(event.target.value)}>
           <option value="">All brands</option>
@@ -118,7 +122,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
       )}
 
       <div className="shop-categories" role="group" aria-label="Browse by category">
-        {catalogCategories.map((category) => (
+        {shownCategories.map((category) => (
           <button key={category.id} type="button" aria-pressed={activeCategory === category.id}
             onClick={() => setActiveCategory(activeCategory === category.id ? "all" : category.id)}>
             {category.image && <img src={`${basePath}${category.image}`} alt="" />}
@@ -164,9 +168,9 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                 {product.nicotineWarning && <NicotineWarning compact />}
                 <div className="catalog-product__visual" style={{ backgroundImage: `url("${basePath}/images/catalog/studio.webp")` }}>
                   {product.image ? (
-                    <img className="is-packshot" src={imageSrc(product.image)} alt={product.name} loading="lazy" />
+                    <ProductPhotos name={product.name} images={[product.image, ...(product.gallery ?? [])]} src={imageSrc} />
                   ) : (
-                    <div className="shop-product-placeholder" aria-hidden="true"><b>#</b><small>{category?.name}</small></div>
+                    <div className="shop-product-placeholder" aria-hidden="true"><b>LB</b><small>{category?.name}</small></div>
                   )}
                   {label && <em className={soldOut ? "is-sold-out" : "is-low"}>{label}</em>}
                   {product.deals?.length ? <span className="catalog-deal">{product.deals[0]}</span> : null}
@@ -186,6 +190,9 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                       <strong>{usd.format(product.priceCents / 100)}</strong>
                     )}
                   </div>
+                  {soldOut && !product.inStoreOnly ? (
+                    <NotifyMe sku={product.id} name={product.name} channels={alertChannels} />
+                  ) : (
                   <button
                     className="button button--primary shop-add"
                     type="button"
@@ -195,6 +202,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
                   >
                     {soldOut ? "Sold out" : product.inStoreOnly ? "In-store only" : product.priceCents == null ? "Call to order" : atLimit ? "All in your cart" : "Add to cart"}
                   </button>
+                  )}
                 </div>
               </article>
             );
@@ -202,7 +210,7 @@ export default function CatalogExplorer({ products, deals = [] }: { products: Ca
         </div>
       ) : !hasProducts ? (
         <div className="shop-departments">
-          {(selectedCategory ? [selectedCategory] : catalogCategories).map((category) => (
+          {(selectedCategory ? [selectedCategory] : shownCategories).map((category) => (
             <article key={category.id}>
               <h3>{category.name}</h3>
               <ul>{category.includes.map((item) => <li key={item}>{item}</li>)}</ul>
