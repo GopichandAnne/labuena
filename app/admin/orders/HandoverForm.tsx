@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { PAY_LABELS, type PayInPerson } from "../../../backend/payments/in-person.ts";
 import { ID_TYPE_LABELS } from "../../../backend/compliance/handover.ts";
 
 export type HandoverInput = {
@@ -96,10 +97,21 @@ const formatBirthDate = (value: string) => {
   return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 };
 
-export default function HandoverForm({ customerName, totalLabel, unpaid, delivery, needsSignature, minimumAge, birthDate, busy, onConfirm, onBack }: {
+/** What staff should collect, and how. */
+function collectText(payIn: PayInPerson | null, payTo: string | null, total: string, orderNumber: string): string {
+  if (payIn === "cash") return `Collect ${total} in cash before handing over.`;
+  if (payIn === "card" || !payIn) return `Collect ${total} on the Modisoft terminal before handing over.`;
+  return `Customer pays ${total} by ${PAY_LABELS[payIn]} to ${payTo ?? "the shop account"} (note: ${orderNumber}). Check it arrived in the account, not just a screenshot, before handing over.`;
+}
+
+export default function HandoverForm({ customerName, totalLabel, unpaid, payIn, payTo, orderNumber, delivery, needsSignature, minimumAge, birthDate, busy, onConfirm, onBack }: {
   customerName: string;
   totalLabel: string;
   unpaid: boolean;
+  /** How the customer said they'd pay, and the shop account for payment apps. */
+  payIn: PayInPerson | null;
+  payTo: string | null;
+  orderNumber: string;
   delivery: boolean;
   needsSignature: boolean;
   minimumAge: number;
@@ -109,6 +121,7 @@ export default function HandoverForm({ customerName, totalLabel, unpaid, deliver
   onConfirm: (handover: HandoverInput) => void;
   onBack: () => void;
 }) {
+  const [paid, setPaid] = useState(false);
   const [input, setInput] = useState<HandoverInput>({ idType: "drivers_license", ageConfirmed: false, nameMatches: false, checkedBy: "", signerName: customerName, signature: null });
 
   useEffect(() => {
@@ -118,7 +131,7 @@ export default function HandoverForm({ customerName, totalLabel, unpaid, deliver
     if (saved) setInput((current) => ({ ...current, checkedBy: saved }));
   }, []);
 
-  const ready = input.ageConfirmed && input.nameMatches && input.checkedBy.trim().length >= 2 && (!needsSignature || (input.signature && input.signerName.trim()));
+  const ready = (!unpaid || paid) && input.ageConfirmed && input.nameMatches && input.checkedBy.trim().length >= 2 && (!needsSignature || (input.signature && input.signerName.trim()));
 
   return (
     <div className="order-handover">
@@ -150,7 +163,15 @@ export default function HandoverForm({ customerName, totalLabel, unpaid, deliver
         Your name
         <input value={input.checkedBy} onChange={(event) => setInput({ ...input, checkedBy: event.target.value })} placeholder="Who checked the ID" />
       </label>
-      {unpaid && <p className="order-handover__pay">Collect {totalLabel} on the Modisoft terminal before handing over.</p>}
+      {unpaid && (
+        <>
+          <p className="order-handover__pay">{collectText(payIn, payTo, totalLabel, orderNumber)}</p>
+          <label className="admin-check">
+            <input type="checkbox" checked={paid} onChange={(event) => setPaid(event.target.checked)} />
+            <span>Payment of <b>{totalLabel}</b> received{payTo ? <> and showing in our {PAY_LABELS[payIn!]} account</> : null}.</span>
+          </label>
+        </>
+      )}
       <p className="admin-muted">If the ID doesn’t check out, don’t hand over the order: cancel it and put the items back.</p>
       <div className="admin-actions">
         <button

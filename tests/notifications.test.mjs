@@ -45,7 +45,7 @@ test("messages are short, transactional, name no products, and say how to opt ou
   const ready = orderMessage("ready", order, shop);
   const cancelled = orderMessage("cancelled", { ...order, paymentStatus: "refund_due" }, shop);
   assert.equal(placed, "La Buena: we got order LB-7K3D9Q. We'll text you when it's ready for pickup. https://shop.test/orders/tok Reply STOP to opt out.");
-  assert.match(ready, /ready for pickup at 10014 N Lamar Blvd, Austin\. Bring a photo ID showing you're 21\+\. Total \$27\.05, pay at pickup\./);
+  assert.match(ready, /ready for pickup at 10014 N Lamar Blvd, Austin\. Bring a photo ID showing you're 21\+\. Total \$27\.05, pay at pickup: cash or card\./);
   assert.doesNotMatch(orderMessage("ready", { ...order, paymentStatus: "paid" }, shop), /pay at pickup/);
   assert.match(cancelled, /will be refunded/);
   for (const message of [placed, ready, cancelled]) {
@@ -187,7 +187,7 @@ test("receipt emails itemize the order, escape customer text, and differ for pai
 
   const pickup = orderEmail("placed", { ...receiptOrder, paymentMethod: "pickup", paymentStatus: "unpaid", transactionId: null }, shop);
   assert.equal(pickup.subject, "Order LB-7K3D9Q confirmed");
-  assert.match(pickup.text, /Pay \$54\.10 at pickup, cash or card\./);
+  assert.match(pickup.text, /Pay \$54\.10 at pickup: cash or card\./);
 
   const cancelled = orderEmail("cancelled", { ...receiptOrder, paymentStatus: "refund_due" }, shop);
   assert.match(cancelled.text, /was cancelled\. Your card payment of \$54\.10 will be refunded/);

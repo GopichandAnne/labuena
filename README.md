@@ -195,6 +195,16 @@ gateway before an order is marked paid. An unpaid card order holds its items for
 holds. You can test with a free Authorize.net sandbox account and card
 `4111 1111 1111 1111`, with the keys in `.dev.vars`.
 
+### Paying at pickup or delivery
+
+Admin → Settings → *Paying at pickup or delivery* lists the ways customers can
+pay in person: cash, card on the Modisoft terminal, and Zelle, Cash App or
+Venmo (each app is offered once the shop's account is filled in). The customer
+picks one at checkout; the order, its page, texts and receipts show it, with the
+account to pay and the order number to put in the note. At hand-over staff must
+tick *Payment received* before confirming; for apps, check the money arrived in
+the account, not a screenshot. Code: `backend/payments/in-person.ts`.
+
 ## Delivery
 
 Turn delivery on in **`/admin/settings`**. There you set:

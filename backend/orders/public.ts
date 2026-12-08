@@ -8,6 +8,8 @@ export function publicOrder(order: OrderWithItems) {
     status: order.status,
     paymentMethod: order.paymentMethod,
     paymentStatus: order.paymentStatus,
+    payIn: order.payIn,
+    payTo: order.payTo,
     customerName: order.customerName,
     customerPhone: order.customerPhone.replace(/\d{3}-/, "***-"),
     items: order.items.map(({ sku, name, unitPriceCents, quantity }) => ({ sku, name, unitPriceCents, quantity })),

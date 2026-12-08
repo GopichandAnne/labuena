@@ -56,3 +56,10 @@
 .checkout-ok { color: #9dffaa; margin: 8px 0 0; }
 .checkout-address { display: grid; gap: 10px; }
 .checkout-address-row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+
+/* How the customer will pay in person */
+.checkout-payin { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 2px 28px; }
+.checkout-payin__option { display: flex !important; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 14px; }
+.checkout-payin__option.is-selected { border-color: var(--green); background: #31ff480d; }
+.checkout-payin__option small { display: block; color: var(--muted); font-size: 12px; }
+.checkout-payin .checkout-muted { flex-basis: 100%; margin: 4px 0 0; font-size: 13px; }

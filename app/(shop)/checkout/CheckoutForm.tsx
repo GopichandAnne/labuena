@@ -20,7 +20,8 @@ type DeliveryInfo = {
   note: string;
   categories: string[];
 };
-type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; smsAvailable: boolean; delivery: DeliveryInfo; hasVapes: boolean };
+type PayOption = { id: "cash" | "card" | "zelle" | "cashapp" | "venmo"; label: string; payTo: string | null };
+type Quote = { cart: PricedCart; paymentMethods: PaymentMethod[]; payOptions: PayOption[]; smsAvailable: boolean; delivery: DeliveryInfo; hasVapes: boolean };
 type Address = { line1: string; line2: string; city: string; zip: string };
 type AddressCheck = { state: "idle" | "checking" | "ok" | "error"; message: string };
 
@@ -42,6 +43,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
   const [address, setAddress] = useState<Address>({ line1: "", line2: "", city: "Austin", zip: "" });
   const [addressCheck, setAddressCheck] = useState<AddressCheck>({ state: "idle", message: "" });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | null>(null);
+  const [payIn, setPayIn] = useState<PayOption["id"] | null>(null);
   const [fieldErrors, setFieldErrors] = useState<CustomerErrors>({});
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -60,6 +62,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
       if (!response.ok) throw new Error(body.error ?? "Checkout isn't available right now.");
       setQuote(body);
       setPaymentMethod((method) => (method && body.paymentMethods.includes(method) ? method : body.paymentMethods[0] ?? null));
+      setPayIn((current) => (current && body.payOptions.some((option) => option.id === current) ? current : body.payOptions[0]?.id ?? null));
     } catch (problem) {
       setError((problem as Error).message);
     }
@@ -129,6 +132,7 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
         body: JSON.stringify({
           items: cartItems(cart),
           paymentMethod,
+          payIn: paymentMethod === "pickup" ? payIn : null,
           fulfillment,
           code: appliedCodeInput || null,
           address: fulfillment === "delivery" ? { ...address, state: "TX" } : undefined,
@@ -340,9 +344,28 @@ export default function CheckoutForm({ taxPercent }: { taxPercent: number }) {
               <input type="radio" name="paymentMethod" checked={paymentMethod === "pickup"} onChange={() => setPaymentMethod("pickup")} />
               <span>
                 <b>{isDelivery ? "Pay on delivery" : "Pay at pickup"}</b>
-                <small>{isDelivery ? "Card or cash when we hand it to you." : "Card or cash in the shop."}</small>
+                <small>{isDelivery ? "Pay when we hand it to you." : "Pay when you pick it up in the shop."}</small>
               </span>
             </label>
+          )}
+          {paymentMethod === "pickup" && quote.payOptions.length > 0 && (
+            <div className="checkout-payin" role="radiogroup" aria-label="How you'll pay">
+              {quote.payOptions.map((option) => (
+                <label key={option.id} className={`checkout-payin__option${payIn === option.id ? " is-selected" : ""}`}>
+                  <input type="radio" name="payIn" value={option.id} checked={payIn === option.id} onChange={() => setPayIn(option.id)} />
+                  <span>{option.label}{option.payTo && <small>to {option.payTo}</small>}</span>
+                </label>
+              ))}
+              {(() => {
+                const chosen = quote.payOptions.find((option) => option.id === payIn);
+                if (!chosen?.payTo) return null;
+                return (
+                  <p className="checkout-muted">
+                    Send {format(totalCents)} by {chosen.label} to <b>{chosen.payTo}</b> {isDelivery ? "when the driver arrives" : "at the counter"}, with your order number in the note. We hand over the order once it shows up in our account.
+                  </p>
+                );
+              })()}
+            </div>
           )}
         </fieldset>
 

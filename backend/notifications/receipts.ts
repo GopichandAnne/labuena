@@ -1,4 +1,5 @@
 import type { DeliveryAddress, NotificationKind } from "../db/schema.ts";
+import { payInText, type PayInPerson } from "../payments/in-person.ts";
 import type { EmailMessage } from "./email.ts";
 import { TEXAS_ECIG_NOTICE } from "../compliance/rules.ts";
 import type { ShopInfo } from "./messages.ts";
@@ -8,6 +9,8 @@ export type ReceiptOrder = {
   token: string;
   customerName: string;
   paymentMethod: "card" | "pickup";
+  payIn?: PayInPerson | null;
+  payTo?: string | null;
   paymentStatus: string;
   subtotalCents: number;
   taxCents: number;
@@ -58,7 +61,7 @@ export function orderEmail(kind: Exclude<NotificationKind, "ready">, order: Rece
   const delivery = order.fulfillment === "delivery";
   const status = paid
     ? `Paid ${money(order.totalCents)} by card${order.transactionId ? ` (transaction ${order.transactionId})` : ""}.`
-    : `Pay ${money(order.totalCents)} ${delivery ? "on delivery" : "at pickup"}, cash or card.`;
+    : `Pay ${money(order.totalCents)} ${delivery ? "on delivery" : "at pickup"}: ${payInText(order.payIn ?? null, order.payTo ?? null)}${order.payTo ? ` (put ${order.number} in the note)` : ""}.`;
   const where = delivery && order.deliveryAddress
     ? `We'll deliver to ${[order.deliveryAddress.line1, order.deliveryAddress.line2, `${order.deliveryAddress.city}, ${order.deliveryAddress.state} ${order.deliveryAddress.zip}`].filter(Boolean).join(", ")}. Have a valid photo ID showing you're 21 or older ready; we can only hand the order to the person named on it.`
     : `Pick up at ${shop.address}. Bring a valid photo ID showing you're 21 or older; the name must match the order.`;

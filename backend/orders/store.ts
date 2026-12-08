@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import type { PayInPerson } from "../payments/in-person.ts";
 import type { BatchItem } from "drizzle-orm/batch";
 import type { Database } from "../db/index.ts";
 import { OPEN_ORDER_STATUSES, orderDiscounts, orderItems, orders, products, type DeliveryAddress, type Handover, type OrderItemRow, type OrderRow, type OrderStatus } from "../db/schema.ts";
@@ -40,6 +41,8 @@ export type NewOrder = {
   customer: Customer;
   /** "card": paid online; "pickup": paid in person (at pickup, or on delivery). */
   paymentMethod: "card" | "pickup";
+  /** In-person payments: the customer's chosen way to pay and, for payment apps, the shop account shown to them. */
+  payIn?: { id: PayInPerson; payTo: string | null } | null;
   delivery?: { address: DeliveryAddress; distanceMiles: number } | null;
   /** For card orders: when the reservation is released if payment doesn't arrive. */
   expiresAt: Date | null;
@@ -62,6 +65,8 @@ export async function createOrder(db: Database, order: NewOrder): Promise<OrderR
         token: newOrderToken(),
         status: order.paymentMethod === "card" ? "pending_payment" : "placed",
         paymentMethod: order.paymentMethod,
+        payIn: order.paymentMethod === "pickup" ? (order.payIn?.id ?? null) : null,
+        payTo: order.paymentMethod === "pickup" ? (order.payIn?.payTo ?? null) : null,
         customerName: customer.name,
         customerPhone: customer.phone,
         customerEmail: customer.email,

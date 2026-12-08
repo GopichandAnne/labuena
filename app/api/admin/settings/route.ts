@@ -1,4 +1,5 @@
 import { requireAdmin } from "../../../../backend/auth/admin.ts";
+import { readPaymentSettings } from "../../../../backend/payments/in-person.ts";
 import { getDb } from "../../../../backend/db/index.ts";
 import { errorResponse, readJson } from "../../../../backend/http.ts";
 import { getSettings, readComplianceSettings, readDeliverySettings, readImportSettings, saveSetting } from "../../../../backend/settings/store.ts";
@@ -33,6 +34,10 @@ export async function POST(request: Request) {
       const { value, errors } = readComplianceSettings(body.values, current.compliance);
       if (!value) return Response.json({ error: "Check the highlighted fields.", fieldErrors: errors }, { status: 400 });
       await saveSetting(db, "compliance", value);
+    } else if (body.section === "payments") {
+      const { value, errors } = readPaymentSettings(body.values);
+      if (!value) return Response.json({ error: "Check the highlighted fields.", fieldErrors: errors }, { status: 400 });
+      await saveSetting(db, "payments", value);
     } else {
       return Response.json({ error: "Unknown settings section." }, { status: 400 });
     }

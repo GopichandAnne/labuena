@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { PAY_LABELS } from "../../../backend/payments/in-person.ts";
 import type { NotificationRow, OrderItemRow, OrderRow } from "../../../backend/db/schema.ts";
 import { ID_TYPE_LABELS } from "../../../backend/compliance/handover.ts";
 import HandoverForm, { type HandoverInput } from "./HandoverForm";
@@ -61,7 +62,7 @@ function PaymentBadge({ order }: { order: Order }) {
   if (order.paymentStatus === "refund_due") return <span className="order-badge is-alert">Refund due</span>;
   if (order.paymentStatus === "refunded") return <span className="order-badge">Refunded</span>;
   if (order.paymentStatus === "paid") return <span className="order-badge is-ok">Paid by card</span>;
-  if (order.paymentMethod === "pickup") return <span className="order-badge is-warn">Collect {format(order.totalCents)}{order.fulfillment === "delivery" ? " at door" : ""}</span>;
+  if (order.paymentMethod === "pickup") return <span className="order-badge is-warn">Collect {format(order.totalCents)}{order.fulfillment === "delivery" ? " at door" : ""}{order.payIn ? ` · ${PAY_LABELS[order.payIn].replace(" (debit or credit)", "")}` : ""}</span>;
   return <span className="order-badge">Awaiting card payment</span>;
 }
 
@@ -135,6 +136,9 @@ function OrderCard({ order, onAction, busy }: { order: Order; onAction: (order: 
           customerName={order.customerName}
           totalLabel={format(order.totalCents)}
           unpaid={order.paymentStatus === "unpaid"}
+          payIn={order.payIn}
+          payTo={order.payTo}
+          orderNumber={order.number}
           delivery={order.fulfillment === "delivery"}
           needsSignature={order.fulfillment === "delivery" || hasVapes}
           minimumAge={21}

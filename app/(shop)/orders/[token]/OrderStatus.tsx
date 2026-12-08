@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { payInText } from "../../../../backend/payments/in-person.ts";
 import type { PublicOrder } from "../../../../backend/orders/public.ts";
 import { goToHostedPayment } from "../../hosted-payment";
 import { SHOP_ADDRESS, SHOP_PHONE, SHOP_PHONE_HREF } from "../../ShopChrome";
@@ -81,7 +82,7 @@ export default function OrderStatus({ token, initialOrder, returnedFrom, cardPay
     order.paymentStatus === "paid" ? "Paid by card" :
     order.paymentStatus === "refund_due" ? "Paid; a refund is being arranged" :
     order.paymentStatus === "refunded" ? "Refunded" :
-    order.paymentMethod === "pickup" ? (isDelivery ? "Pay on delivery (cash or card)" : "Pay at pickup (cash or card)") : "Not paid yet";
+    order.paymentMethod === "pickup" ? `${isDelivery ? "Pay on delivery" : "Pay at pickup"}: ${payInText(order.payIn, order.payTo)}${order.payTo ? ` (put ${order.number} in the note)` : ""}` : "Not paid yet";
 
   return (
     <>
