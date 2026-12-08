@@ -1,4 +1,5 @@
 import { checkSameOrigin } from "../../../backend/auth/admin.ts";
+import { readPayIn } from "../../../backend/payments/in-person.ts";
 import { getDb } from "../../../backend/db/index.ts";
 import { checkDeliveryAddress } from "../../../backend/delivery/check.ts";
 import { readDeliveryAddress } from "../../../backend/delivery/geo.ts";
@@ -37,6 +38,8 @@ export async function POST(request: Request) {
     if (!customer) return Response.json({ error: "Check the highlighted details.", fieldErrors: errors }, { status: 400 });
 
     const settings = await getSettings(db);
+    const payIn = paymentMethod === "pickup" ? readPayIn(body.payIn, settings.payments) : null;
+    if (paymentMethod === "pickup" && !payIn) throw new CartError("Choose how you'll pay at pickup or delivery.");
     const fulfillment = body.fulfillment === "delivery" ? "delivery" : "pickup";
     let delivery: { address: NonNullable<ReturnType<typeof readDeliveryAddress>["address"]>; distanceMiles: number } | null = null;
     if (fulfillment === "delivery") {
@@ -64,7 +67,7 @@ export async function POST(request: Request) {
     }
 
     const expiresAt = paymentMethod === "card" ? new Date(Date.now() + config.holdMinutes * 60_000) : null;
-    const created = await createOrder(db, { cart, customer, paymentMethod, delivery, expiresAt });
+    const created = await createOrder(db, { cart, customer, paymentMethod, payIn: payIn && { id: payIn.id, payTo: payIn.payTo }, delivery, expiresAt });
     const orderUrl = `/orders/${created.token}`;
     if (paymentMethod === "pickup") {
       await notifyOrderInBackground(db, created.id, "placed");

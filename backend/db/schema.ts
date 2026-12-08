@@ -92,6 +92,10 @@ export const orders = sqliteTable(
     token: text("token").notNull().unique(),
     status: text("status", { enum: ORDER_STATUSES }).notNull(),
     paymentMethod: text("payment_method", { enum: ["card", "pickup"] }).notNull(),
+    /** For in-person payment: how the customer said they'll pay (cash, card, zelle, cashapp, venmo). */
+    payIn: text("pay_in", { enum: ["cash", "card", "zelle", "cashapp", "venmo"] }),
+    /** The shop's payment-app account shown to the customer when they ordered (e.g. "@LaBuena-ATX"). */
+    payTo: text("pay_to"),
     paymentStatus: text("payment_status", { enum: ["unpaid", "paid", "refund_due", "refunded"] }).notNull().default("unpaid"),
     customerName: text("customer_name").notNull(),
     customerPhone: text("customer_phone").notNull(),

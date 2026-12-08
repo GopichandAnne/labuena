@@ -1,4 +1,5 @@
 import { catalogCategories } from "../../../(shop)/catalog/catalog-data.ts";
+import { payOptions } from "../../../../backend/payments/in-person.ts";
 import { getDb } from "../../../../backend/db/index.ts";
 import { errorResponse, readJson } from "../../../../backend/http.ts";
 import { smsAvailable } from "../../../../backend/notifications/service.ts";
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
     const items = readCartItems(body?.items);
     const db = getDb();
     const config = checkoutConfig();
-    const { delivery, compliance } = await getSettings(db);
+    const { delivery, compliance, payments } = await getSettings(db);
     const fulfillment = body.fulfillment === "delivery" && delivery.enabled ? "delivery" : "pickup";
     const cart = await quoteCart(db, items, {
       taxBps: config.taxBps,
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
     return Response.json({
       cart,
       paymentMethods: paymentMethods(config),
+      // Ways to pay at pickup or at the door.
+      payOptions: payOptions(payments),
       smsAvailable: smsAvailable(),
       // Texas HSC §161.454(b) notice, shown when the cart has e-cigarette products.
       hasVapes: cart.lines.some((line) => line.regulated === "ends"),

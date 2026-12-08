@@ -3,6 +3,7 @@ import { catalogCategories } from "../../app/(shop)/catalog/catalog-data.ts";
 import type { Database } from "../db/index.ts";
 import { settings } from "../db/schema.ts";
 import { DEFAULT_ONLINE_MODES, type OnlineMode, type OnlineModes } from "../compliance/rules.ts";
+import { DEFAULT_PAYMENT_SETTINGS, type PaymentSettings } from "../payments/in-person.ts";
 
 export type DeliverySettings = {
   enabled: boolean;
@@ -41,7 +42,7 @@ export type ComplianceSettings = {
   deliverySellerStatementFiled: boolean;
 };
 
-export type ShopSettings = { delivery: DeliverySettings; imports: ImportSettings; compliance: ComplianceSettings };
+export type ShopSettings = { delivery: DeliverySettings; imports: ImportSettings; compliance: ComplianceSettings; payments: PaymentSettings };
 
 export const DEFAULT_SETTINGS: ShopSettings = {
   delivery: {
@@ -60,6 +61,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   },
   imports: { allowedSenders: [], mode: "full", maxHiddenPercent: 20 },
   compliance: { onlineModes: DEFAULT_ONLINE_MODES, ageVerification: "none", deliverySellerStatementFiled: false },
+  payments: DEFAULT_PAYMENT_SETTINGS,
 };
 
 export async function getSettings(db: Database): Promise<ShopSettings> {
@@ -73,6 +75,7 @@ export async function getSettings(db: Database): Promise<ShopSettings> {
       ...(stored.compliance ?? {}),
       onlineModes: { ...DEFAULT_SETTINGS.compliance.onlineModes, ...(stored.compliance?.onlineModes ?? {}) },
     },
+    payments: { ...DEFAULT_SETTINGS.payments, ...(stored.payments ?? {}) },
   };
 }
 

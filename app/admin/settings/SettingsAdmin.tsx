@@ -56,11 +56,13 @@ export default function SettingsAdmin({ categories }: { categories: Category[] }
     load().catch((error) => setMessage({ section: "page", text: (error as Error).message, error: true }));
   }, [load]);
 
-  async function saveSection(section: "delivery" | "imports" | "compliance", event: FormEvent<HTMLFormElement>) {
+  async function saveSection(section: "delivery" | "imports" | "compliance" | "payments", event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const values =
-      section === "compliance"
+      section === "payments"
+        ? { cash: form.get("cash") === "on", card: form.get("card") === "on", zelle: form.get("zelle"), cashapp: form.get("cashapp"), venmo: form.get("venmo") }
+        : section === "compliance"
         ? {
             onlineModes: Object.fromEntries((["ends", "tobacco", "hemp", "kratom"] as const).map((type) => [type, form.get(`mode-${type}`)])),
             deliverySellerStatementFiled: form.get("statementFiled") === "on",
@@ -143,6 +145,22 @@ export default function SettingsAdmin({ categories }: { categories: Category[] }
         <p className="admin-muted">Age/ID verification service for online vape orders: <b>{compliance.ageVerification === "none" ? "not connected" : compliance.ageVerification}</b>.</p>
         {note("compliance")}
         <div className="admin-actions"><button className="admin-button admin-button--primary" type="submit">Save compliance settings</button></div>
+      </form>
+
+      <form className="admin-card promo-form" onSubmit={(event) => saveSection("payments", event)} key={`payments-${JSON.stringify(settings.payments)}`}>
+        <h2>Paying at pickup or delivery</h2>
+        <p className="admin-muted">Customers choose one of these at checkout. Staff see the choice on the order and confirm payment before handing it over.</p>
+        <label className="admin-check"><input type="checkbox" name="cash" defaultChecked={settings.payments.cash} /> <span>Cash</span></label>
+        <label className="admin-check"><input type="checkbox" name="card" defaultChecked={settings.payments.card} /> <span>Card on the Modisoft terminal</span></label>
+        {fieldError("cash")}
+        <div className="promo-row">
+          <label className="admin-field">Zelle (email or phone)<input name="zelle" defaultValue={settings.payments.zelle} placeholder="payments@labuena.com" />{fieldError("zelle")}</label>
+          <label className="admin-field">Cash App ($Cashtag)<input name="cashapp" defaultValue={settings.payments.cashapp} placeholder="$LaBuenaATX" />{fieldError("cashapp")}</label>
+          <label className="admin-field">Venmo (@username)<input name="venmo" defaultValue={settings.payments.venmo} placeholder="@LaBuena-ATX" />{fieldError("venmo")}</label>
+        </div>
+        <p className="admin-muted">Leave an app blank to not offer it. Check each app&apos;s terms for business use and for tobacco or kratom sales; accounts that break them can be frozen.</p>
+        {note("payments")}
+        <button className="admin-button admin-button--primary" type="submit">Save payment options</button>
       </form>
 
       <form className="admin-card promo-form" onSubmit={(event) => saveSection("delivery", event)} key={`delivery-${JSON.stringify(delivery)}`}>
